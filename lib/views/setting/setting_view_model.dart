@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:trovara/core/base/base_view_model.dart';
 import 'package:trovara/core/di/service_locator.dart';
 import 'package:trovara/core/services/auth/google_drive_service.dart';
+import 'package:trovara/core/services/chat/chat_service.dart';
 import 'package:trovara/core/services/notes/note_service.dart';
 import 'package:trovara/core/services/sync/google_drive_sync_service.dart';
 import 'package:trovara/core/storage/google_drive_auth_storage.dart';
@@ -19,6 +20,7 @@ import 'package:trovara/widgets/nm_toast.dart';
 class SettingViewModel extends BaseViewModel {
   final GoogleDriveService _driveService = ServiceLocator().googleDriveService;
   final NoteService _noteService = ServiceLocator().noteService;
+  final ChatService _chatService = ServiceLocator().chatService;
   final GoogleDriveSyncService _syncService = ServiceLocator().googleDriveSyncService;
   final Logger _logger = Logger();
 
@@ -76,6 +78,7 @@ class SettingViewModel extends BaseViewModel {
       final currentUser = _driveService.currentUser;
       if (currentUser != null) {
         await _syncService.claimAnonymousNotesForUser(currentUser.id);
+        await _chatService.claimAnonymousThreadsForUser(currentUser.id);
       }
       final driveData = await _driveService.downloadJsonFromAppData('trovara_backup.json');
       Map<String, dynamic> mergedData;

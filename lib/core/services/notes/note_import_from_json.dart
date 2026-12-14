@@ -55,7 +55,7 @@ class NoteImportFromJsonRunner {
        _createFolderWithTimestamps = createFolderWithTimestamps,
        _logger = logger ?? Logger();
 
-  Future<void> run(Map<String, dynamic> json, {String source = 'unknown', bool verbose = false}) async {
+  Future<void> run(Map<String, dynamic> json, {String source = 'unknown', String? userId, bool verbose = false}) async {
     final workingJson = _maybeConvertStorypad(json, source: source, verbose: verbose);
 
     final stopwatch = Stopwatch()..start();
@@ -91,7 +91,7 @@ class NoteImportFromJsonRunner {
       await _tombstones.addAll(incomingSyncIds);
     }
 
-    final noteStats = await _importNotes(notes, source: source, verbose: verbose);
+    final noteStats = await _importNotes(notes, source: source, userId: userId, verbose: verbose);
 
     final activeNotes = _noteRepository.getActiveNotes();
     _logger.i(
@@ -176,7 +176,12 @@ class NoteImportFromJsonRunner {
     return _ImportStats(created: created, updated: updated, errors: errors);
   }
 
-  Future<_ImportStats> _importNotes(List<dynamic> notes, {required String source, required bool verbose}) async {
+  Future<_ImportStats> _importNotes(
+    List<dynamic> notes, {
+    required String source,
+    String? userId,
+    required bool verbose,
+  }) async {
     int created = 0;
     int updated = 0;
     int skipped = 0;
@@ -210,14 +215,22 @@ class NoteImportFromJsonRunner {
         if (existing != null) {
           final incomingUpdatedAt = importNote.updatedAt;
           if (incomingUpdatedAt.isAfter(existing.updatedAt) || source == 'google-drive-sync') {
-            _applyImportedFields(existing, importNote);
+            _applyImportedFields(existing, importNote, fallbackUserId: userId);
             await _noteRepository.updateNote(existing, preserveTimestamps: true);
             updated++;
             if (verbose) {
               _logger.d('Import note updated (source=$source): syncId=$syncId title=${importNote.title}');
             }
-          } else if (verbose) {
-            _logger.d('Import note skipped (local is newer, source=$source): syncId=$syncId title=${importNote.title}');
+          } else {
+            if (existing.userId == null && (importNote.userId ?? userId) != null) {
+              existing.userId = importNote.userId ?? userId;
+              await _noteRepository.updateNote(existing, preserveTimestamps: true);
+            }
+            if (verbose) {
+              _logger.d(
+                'Import note skipped (local is newer, source=$source): syncId=$syncId title=${importNote.title}',
+              );
+            }
           }
           continue;
         }
@@ -234,7 +247,7 @@ class NoteImportFromJsonRunner {
           isArchived: importNote.isArchived,
           isDeleted: importNote.isDeleted,
           deletedAt: importNote.deletedAt,
-          userId: importNote.userId,
+          userId: importNote.userId ?? userId,
           moodTags: importNote.moodTags,
           activityTags: importNote.activityTags,
           timeTags: importNote.timeTags,
@@ -255,7 +268,7 @@ class NoteImportFromJsonRunner {
 
   /// Copy all import-relevant fields from [src] to [dst]. Preserves the
   /// local ObjectBox id and the stable syncId (already validated by caller).
-  void _applyImportedFields(Note dst, Note src) {
+  void _applyImportedFields(Note dst, Note src, {String? fallbackUserId}) {
     dst
       ..title = src.title
       ..contentJson = src.contentJson
@@ -270,7 +283,7 @@ class NoteImportFromJsonRunner {
       ..isDeleted = src.isDeleted
       ..deletedAt = src.deletedAt
       ..driveFileId = src.driveFileId
-      ..userId = src.userId
+      ..userId = src.userId ?? dst.userId ?? fallbackUserId
       ..updatedAt = src.updatedAt;
   }
 }

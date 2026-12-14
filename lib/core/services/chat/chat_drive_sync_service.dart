@@ -36,6 +36,9 @@ class ChatDriveSyncService {
       Map<String, dynamic> mergedData;
 
       final currentUserId = _driveService.currentUser?.id;
+      if (currentUserId != null) {
+        await _chatService.claimAnonymousThreadsForUser(currentUserId);
+      }
 
       if (driveData != null) {
         mergedData = _chatService.mergeWithRemoteData(driveData, userId: currentUserId);

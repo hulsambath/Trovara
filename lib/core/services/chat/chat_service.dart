@@ -136,6 +136,21 @@ class ChatService {
   //  Export / Import (for Google Drive backup)
   // ═══════════════════════════════════════════════════════════════════════════
 
+  /// Assigns [googleAccountId] to any legacy/anonymous threads (`userId == null`).
+  ///
+  /// Called on startup (when already signed in), sign-in, and Drive sync so
+  /// pre-upgrade local chat history remains visible and exportable.
+  Future<void> claimAnonymousThreadsForUser(String googleAccountId) async {
+    final anonymousThreads = _threadRepository.getAllThreads(userId: null);
+    if (anonymousThreads.isEmpty) return;
+
+    for (final thread in anonymousThreads) {
+      thread.userId = googleAccountId;
+      await _threadRepository.upsertThread(thread);
+    }
+    _logger.i('Claimed ${anonymousThreads.length} legacy chat thread(s) for userId=$googleAccountId');
+  }
+
   /// Export all non-deleted threads (global and per-note) and their messages to JSON.
   Map<String, dynamic> exportAllToJson({String? userId}) {
     final threads = <Map<String, dynamic>>[];
@@ -172,11 +187,14 @@ class ChatService {
             ..title = importThread.title
             ..type = importThread.type
             ..noteId = importThread.noteId
-            ..userId = importThread.userId ?? existing.userId
+            ..userId = importThread.userId ?? existing.userId ?? userId
             ..isDeleted = importThread.isDeleted
             ..deletedAt = importThread.deletedAt
             ..updatedAt = importThread.updatedAt;
           await _threadRepository.updateThread(existing);
+        } else if (existing.userId == null && (importThread.userId ?? userId) != null) {
+          existing.userId = importThread.userId ?? userId;
+          await _threadRepository.upsertThread(existing);
         }
       } else {
         await _threadRepository.upsertThread(importThread);

@@ -42,6 +42,7 @@ class NoteImportFromAdapterRunner {
     NoteImportAdapter adapter,
     dynamic rawInput, {
     String? targetFolderId,
+    String? userId,
     bool verbose = false,
   }) async {
     _logger.i('importFromAdapter: adapter=${adapter.sourceName}');
@@ -97,13 +98,16 @@ class NoteImportFromAdapterRunner {
               ..source = adapter.sourceName
               ..internalLinks = imported.internalLinks
               ..customTagIds = mergedCustomTagIds
+              ..userId = existing.userId ?? userId
               ..updatedAt = incomingUpdated;
             await _noteRepository.updateNote(existing, preserveTimestamps: true);
             updated++;
             if (verbose) _logger.d('importFromAdapter: updated syncId=$syncId title=${imported.title}');
           } else {
-            if (tagsChanged) {
+            final needsUserClaim = existing.userId == null && userId != null;
+            if (tagsChanged || needsUserClaim) {
               existing.customTagIds = mergedCustomTagIds;
+              existing.userId ??= userId;
               await _updateNote(existing, skipEmbeddingRefresh: true, preserveTimestamps: true);
             }
             skipped++;
@@ -118,6 +122,7 @@ class NoteImportFromAdapterRunner {
             customTagIds: importedCustomTagIds,
             createdAt: stableCreatedAt,
             updatedAt: imported.updatedAt ?? imported.createdAt ?? stableCreatedAt,
+            userId: userId,
             source: adapter.sourceName,
             internalLinks: imported.internalLinks,
           );

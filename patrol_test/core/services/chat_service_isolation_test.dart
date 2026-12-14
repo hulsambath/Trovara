@@ -98,11 +98,13 @@ class _StubChatMessageRepository implements IChatMessageRepository {
 
 void main() {
   group('ChatService multi-account userId isolation', () {
+    late _StubChatThreadRepository threadRepo;
     late ChatService service;
 
     setUp(() {
+      threadRepo = _StubChatThreadRepository();
       service = ChatService(
-        threadRepository: _StubChatThreadRepository(),
+        threadRepository: threadRepo,
         messageRepository: _StubChatMessageRepository(),
       );
     });
@@ -127,6 +129,48 @@ void main() {
       expect(exportedTitlesA, contains('User A global'));
       expect(exportedTitlesA, isNot(contains('User B global')));
       expect(exportedTitlesA, isNot(contains('Anon global')));
+    });
+
+    patrolTest('claimAnonymousThreadsForUser migrates legacy null-userId threads to signed-in user', ($) async {
+      final legacy = await service.startGlobalThread(title: 'Pre-upgrade thread', userId: null);
+      expect(service.getGlobalThreads(userId: 'user-a'), isEmpty);
+
+      await service.claimAnonymousThreadsForUser('user-a');
+
+      final migrated = service.getGlobalThreads(userId: 'user-a');
+      expect(migrated, hasLength(1));
+      expect(migrated.single.id, legacy.id);
+      expect(migrated.single.userId, 'user-a');
+      expect(service.getGlobalThreads(userId: null), isEmpty);
+      expect(service.getGlobalThreads(userId: 'user-b'), isEmpty);
+    });
+
+    patrolTest('importAllFromJson claims legacy null-userId thread even when updatedAt matches', ($) async {
+      final ts = DateTime.utc(2026, 1, 10, 12, 0, 0);
+      await threadRepo.upsertThread(
+        ChatThread(id: 7, type: 'global', title: 'Legacy thread', userId: null, createdAt: ts, updatedAt: ts),
+      );
+
+      await service.importAllFromJson({
+        'threads': [
+          {
+            'id': 7,
+            'type': 'global',
+            'title': 'Legacy thread',
+            'userId': null,
+            'createdAt': ts.toIso8601String(),
+            'updatedAt': ts.toIso8601String(),
+            'isDeleted': false,
+          },
+        ],
+        'messages': <Map<String, dynamic>>[],
+      }, userId: 'user-a');
+
+      final threadsA = service.getGlobalThreads(userId: 'user-a');
+      expect(threadsA, hasLength(1));
+      expect(threadsA.single.id, 7);
+      expect(threadsA.single.userId, 'user-a');
+      expect(service.getGlobalThreads(userId: null), isEmpty);
     });
   });
 }
