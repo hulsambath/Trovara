@@ -48,11 +48,7 @@ class ExportService {
   }
 
   /// Export to HTML format
-  String toHtml({
-    required String title,
-    required String content,
-    required List<String> citations,
-  }) {
+  String toHtml({required String title, required String content, required List<String> citations}) {
     final buffer = StringBuffer();
 
     buffer.writeln('<!DOCTYPE html>');
@@ -61,7 +57,9 @@ class ExportService {
     buffer.writeln('<meta charset="UTF-8">');
     buffer.writeln('<title>$title</title>');
     buffer.writeln('<style>');
-    buffer.writeln('body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto; max-width: 800px; margin: 0 auto; padding: 20px; }');
+    buffer.writeln(
+      'body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto; max-width: 800px; margin: 0 auto; padding: 20px; }',
+    );
     buffer.writeln('h1 { border-bottom: 2px solid #ddd; padding-bottom: 10px; }');
     buffer.writeln('code { background: #f5f5f5; padding: 2px 6px; border-radius: 3px; }');
     buffer.writeln('a { color: #0066cc; }');

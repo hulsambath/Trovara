@@ -175,10 +175,7 @@ class RagRetriever {
     return _fuseAndResolve(perQueryRankedChunks: perQueryRankedChunks, topKChunks: topKChunks);
   }
 
-  RagRetrieval _fuseAndResolve({
-    required List<List<ScoredEmbedding>> perQueryRankedChunks,
-    required int topKChunks,
-  }) {
+  RagRetrieval _fuseAndResolve({required List<List<ScoredEmbedding>> perQueryRankedChunks, required int topKChunks}) {
     // Reciprocal Rank Fusion (RRF).
     // Score(item) = Σ 1 / (k + rank), where rank starts at 1.
     const rrfK = 60;

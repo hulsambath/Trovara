@@ -544,4 +544,41 @@ void main() {
       expect(vm.filteredNotes.map((n) => n.id), [1]);
     });
   });
+
+  group('SearchViewModel previewFor', () {
+    test('returns full plain text when query is empty and text <= 120 chars', () {
+      final note = _note(id: 1, title: 'Short', body: 'Hello world');
+      final vm = _vm(_SearchTestNoteRepo([note]));
+      expect(vm.previewFor(note), 'Hello world');
+    });
+
+    test('truncates at 120 chars with ellipsis when query is empty and text > 120 chars', () {
+      final longBody = 'a' * 150;
+      final note = _note(id: 1, title: 'Long', body: longBody);
+      final vm = _vm(_SearchTestNoteRepo([note]));
+      final preview = vm.previewFor(note);
+      expect(preview.length, 121);
+      expect(preview.endsWith('…'), isTrue);
+    });
+
+    test('centres a 100-char window around the first match', () {
+      final prefix = 'x' * 80;
+      final suffix = 'y' * 80;
+      final note = _note(id: 1, title: 'Window', body: '${prefix}needle$suffix');
+      final vm = _vm(_SearchTestNoteRepo([note]))..setQuery('needle');
+      final preview = vm.previewFor(note);
+      expect(preview.startsWith('…'), isTrue);
+      expect(preview.endsWith('…'), isTrue);
+      expect(preview.contains('needle'), isTrue);
+    });
+
+    test('truncates at 120 chars when query does not match body', () {
+      final longBody = 'b' * 150;
+      final note = _note(id: 1, title: 'Miss', body: longBody);
+      final vm = _vm(_SearchTestNoteRepo([note]))..setQuery('zzz');
+      final preview = vm.previewFor(note);
+      expect(preview.length, 121);
+      expect(preview.endsWith('…'), isTrue);
+    });
+  });
 }

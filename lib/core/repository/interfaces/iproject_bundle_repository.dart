@@ -2,11 +2,7 @@ import 'package:trovara/models/project_bundle.dart';
 
 abstract class IProjectBundleRepository {
   /// Create new project
-  Future<ProjectBundle> createProject({
-    required String name,
-    String? description,
-    List<int> noteIds = const [],
-  });
+  Future<ProjectBundle> createProject({required String name, String? description, List<int> noteIds = const []});
 
   /// Get project by ID
   Future<ProjectBundle?> getProject(int projectId);

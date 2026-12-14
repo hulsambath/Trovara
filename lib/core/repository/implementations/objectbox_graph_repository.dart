@@ -39,7 +39,8 @@ class ObjectBoxGraphRepository extends BaseRepository implements IGraphRepositor
     final store = await storeManager.store;
     final box = store.box<GraphEdge>();
 
-    final query = box.query(GraphEdge_.sourceNode.equals(sourceNodeId))
+    final query = box
+        .query(GraphEdge_.sourceNode.equals(sourceNodeId))
         .order(GraphEdge_.strength, flags: Order.descending)
         .build();
     final results = query.find();
@@ -53,7 +54,8 @@ class ObjectBoxGraphRepository extends BaseRepository implements IGraphRepositor
     final store = await storeManager.store;
     final box = store.box<GraphEdge>();
 
-    final query = box.query(GraphEdge_.targetNode.equals(targetNodeId))
+    final query = box
+        .query(GraphEdge_.targetNode.equals(targetNodeId))
         .order(GraphEdge_.strength, flags: Order.descending)
         .build();
     final results = query.find();
@@ -73,11 +75,14 @@ class ObjectBoxGraphRepository extends BaseRepository implements IGraphRepositor
     final store = await storeManager.store;
     final box = store.box<GraphEdge>();
 
-    final query = box.query(
-      GraphEdge_.sourceNode.equals(sourceNodeId)
-          .and(GraphEdge_.targetNode.equals(targetNodeId))
-          .and(GraphEdge_.edgeType.equals(edgeType)),
-    ).build();
+    final query = box
+        .query(
+          GraphEdge_.sourceNode
+              .equals(sourceNodeId)
+              .and(GraphEdge_.targetNode.equals(targetNodeId))
+              .and(GraphEdge_.edgeType.equals(edgeType)),
+        )
+        .build();
     final existing = query.findFirst();
     query.close();
 
@@ -89,11 +94,7 @@ class ObjectBoxGraphRepository extends BaseRepository implements IGraphRepositor
       return existing;
     }
 
-    final edge = GraphEdge(
-      edgeType: edgeType,
-      strength: strength,
-      metadata: metadata,
-    );
+    final edge = GraphEdge(edgeType: edgeType, strength: strength, metadata: metadata);
     // Set relationships
     final sourceNode = await getNode(sourceNodeId);
     final targetNode = await getNode(targetNodeId);
@@ -106,9 +107,7 @@ class ObjectBoxGraphRepository extends BaseRepository implements IGraphRepositor
       return edge;
     }
 
-    throw StateError(
-      'Source ($sourceNodeId) or target ($targetNodeId) node not found',
-    );
+    throw StateError('Source ($sourceNodeId) or target ($targetNodeId) node not found');
   }
 
   @override
@@ -129,11 +128,14 @@ class ObjectBoxGraphRepository extends BaseRepository implements IGraphRepositor
     final edgeBox = store.box<GraphEdge>();
 
     // Find all semantic edges from this node with strength > threshold
-    final query = edgeBox.query(
-      GraphEdge_.sourceNode.equals(nodeId)
-          .and(GraphEdge_.edgeType.equals('semantic'))
-          .and(GraphEdge_.strength.greaterThan(threshold)),
-    ).order(GraphEdge_.strength, flags: Order.descending)
+    final query = edgeBox
+        .query(
+          GraphEdge_.sourceNode
+              .equals(nodeId)
+              .and(GraphEdge_.edgeType.equals('semantic'))
+              .and(GraphEdge_.strength.greaterThan(threshold)),
+        )
+        .order(GraphEdge_.strength, flags: Order.descending)
         .build();
     final edges = query.find();
     query.close();

@@ -33,10 +33,7 @@ class _PaywallContentState extends State<_PaywallContent> {
     final viewModel = widget.viewModel;
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        key: const ValueKey('paywall-appbar'),
-        title: Text(tr('pro.paywall.title')),
-      ),
+      appBar: AppBar(key: const ValueKey('paywall-appbar'), title: Text(tr('pro.paywall.title'))),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
@@ -51,11 +48,7 @@ class _PaywallContentState extends State<_PaywallContent> {
             key: const ValueKey('paywall-purchase-button'),
             onPressed: viewModel.isLoading ? null : viewModel.initiatePurchase,
             child: viewModel.isLoading
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                 : Text(tr('pro.paywall.cta_purchase')),
           ),
           const SizedBox(height: 8),

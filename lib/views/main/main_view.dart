@@ -24,9 +24,7 @@ class MainView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ViewModelProvider<MainViewModel>(
-    create: (context) => MainViewModel(
-      proAccess: ServiceLocator().proAccessService,
-    ),
+    create: (context) => MainViewModel(proAccess: ServiceLocator().proAccessService),
     root: true,
     builder: (context, viewModel, child) => _MainContent(viewModel),
   );

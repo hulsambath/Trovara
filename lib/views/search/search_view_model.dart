@@ -7,6 +7,7 @@ import 'package:trovara/core/services/notes/note_service.dart';
 import 'package:trovara/core/services/notes/text_parser_service.dart';
 import 'package:trovara/models/custom_tag.dart';
 import 'package:trovara/models/note.dart';
+import 'package:trovara/views/search/search_text_helper.dart';
 
 enum SearchSortOrder { newestFirst, oldestFirst, alphabetical, recentlyUpdated }
 
@@ -263,29 +264,12 @@ class SearchViewModel extends BaseViewModel {
     return notes;
   }
 
+  /// Build a single-line preview snippet for a search result card.
+  String previewFor(Note note) => SearchTextHelper.previewFor(note, _query);
+
   /// Highlight occurrences of the search query within [text].
   ///
   /// Returns a list of [TextSpan]s suitable for use in a [RichText].
-  List<TextSpan> buildHighlightSpans(String text, TextStyle defaultStyle, TextStyle highlightStyle) {
-    if (_query.trim().isEmpty) return [TextSpan(text: text, style: defaultStyle)];
-
-    final q = _query.trim().toLowerCase();
-    final spans = <TextSpan>[];
-    int cursor = 0;
-
-    while (cursor < text.length) {
-      final matchStart = text.toLowerCase().indexOf(q, cursor);
-      if (matchStart == -1) {
-        spans.add(TextSpan(text: text.substring(cursor), style: defaultStyle));
-        break;
-      }
-      if (matchStart > cursor) {
-        spans.add(TextSpan(text: text.substring(cursor, matchStart), style: defaultStyle));
-      }
-      spans.add(TextSpan(text: text.substring(matchStart, matchStart + q.length), style: highlightStyle));
-      cursor = matchStart + q.length;
-    }
-
-    return spans;
-  }
+  List<TextSpan> buildHighlightSpans(String text, TextStyle defaultStyle, TextStyle highlightStyle) =>
+      SearchTextHelper.buildHighlightSpans(text, _query, defaultStyle, highlightStyle);
 }

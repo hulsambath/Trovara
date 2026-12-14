@@ -32,12 +32,15 @@ class Initializer {
       // The Shorebird updater is lightweight and won't block startup.
       final updater = ShorebirdUpdater();
       updater.readCurrentPatch().catchError((_) => null);
-      updater.checkForUpdate().then((status) {
-        if (status == UpdateStatus.outdated) {
-          // Download and apply update in background.
-          updater.update().catchError((_) {});
-        }
-      }).catchError((_) {});
+      updater
+          .checkForUpdate()
+          .then((status) {
+            if (status == UpdateStatus.outdated) {
+              // Download and apply update in background.
+              updater.update().catchError((_) {});
+            }
+          })
+          .catchError((_) {});
     } catch (_) {
       // Ignore if shorebird package is not present or initialization fails.
     }

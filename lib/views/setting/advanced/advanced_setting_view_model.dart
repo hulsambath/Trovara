@@ -34,7 +34,9 @@ class AdvancedSettingViewModel extends BaseViewModel {
         try {
           final saveLocation = await getSaveLocation(
             suggestedName: 'trovara_notes.md',
-            acceptedTypeGroups: [const XTypeGroup(label: 'Markdown', extensions: ['md'])],
+            acceptedTypeGroups: [
+              const XTypeGroup(label: 'Markdown', extensions: ['md']),
+            ],
           );
           if (saveLocation != null) targetPath = saveLocation.path;
         } catch (_) {}

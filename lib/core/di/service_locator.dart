@@ -375,8 +375,8 @@ class ServiceLocator {
     _billingService ??= Platform.isAndroid
         ? AndroidPlayBillingService()
         : Platform.isIOS
-            ? IosStorekitBillingService()
-            : const StubBillingService();
+        ? IosStorekitBillingService()
+        : const StubBillingService();
     return _billingService!;
   }
 
@@ -384,8 +384,8 @@ class ServiceLocator {
   ByokKeyStore get byokKeyStore => _byokKeyStore ??= ByokKeyStore();
 
   /// Single decision point for chat tier + engine.
-  ChatTierResolver get chatTierResolver => _chatTierResolver ??=
-      ChatTierResolver(proAccess: proAccessService, hasByokKey: () => byokKeyStore.hasKey);
+  ChatTierResolver get chatTierResolver =>
+      _chatTierResolver ??= ChatTierResolver(proAccess: proAccessService, hasByokKey: () => byokKeyStore.hasKey);
 
   /// Retrieval depth preset for the currently-active chat tier.
   RetrievalDepth get activeRetrievalDepth => RetrievalDepth.forTier(chatTierResolver.resolveTier());
@@ -434,6 +434,7 @@ class ServiceLocator {
     _googleDriveService = null;
     _googleDriveSyncService = null;
     _chatDriveSyncService = null;
+    _chatSourceService = null;
 
     // Close the shared ObjectBox Store
     ObjectBoxStoreManager().close();

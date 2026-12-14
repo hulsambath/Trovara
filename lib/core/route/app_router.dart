@@ -6,6 +6,7 @@ import 'package:trovara/views/notes/note/note_view.dart';
 import 'package:trovara/views/pro/paywall_view.dart';
 import 'package:trovara/views/search/search_view.dart';
 import 'package:trovara/views/setting/advanced/advanced_setting_view.dart';
+import 'package:trovara/views/trash/trash_view.dart';
 
 class AppRouter {
   static final GoRouter _router = GoRouter(
@@ -62,6 +63,12 @@ class AppRouter {
         name: 'paywall',
         pageBuilder: (context, state) =>
             MaterialPage(key: state.pageKey, restorationId: 'paywall', child: const PaywallView()),
+      ),
+      GoRoute(
+        path: '/trash',
+        name: 'trash',
+        pageBuilder: (context, state) =>
+            MaterialPage(key: state.pageKey, restorationId: 'trash', child: const TrashView()),
       ),
       GoRoute(
         path: '/search',

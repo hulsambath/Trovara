@@ -35,13 +35,10 @@ class ChatViewModel extends BaseViewModel {
   /// Active chat quality tier (drives the tier badge + upgrade nudge).
   ChatTier get chatTier => _tierResolver.resolveTier();
 
-  ChatViewModel({
-    RagService? ragService,
-    ChatService? chatService,
-    ChatSourceService? chatSourceService,
-  }) : _ragService = ragService ?? ServiceLocator().ragService,
-       _chatService = chatService ?? ServiceLocator().chatService,
-       _chatSourceService = chatSourceService ?? ServiceLocator().chatSourceService;
+  ChatViewModel({RagService? ragService, ChatService? chatService, ChatSourceService? chatSourceService})
+    : _ragService = ragService ?? ServiceLocator().ragService,
+      _chatService = chatService ?? ServiceLocator().chatService,
+      _chatSourceService = chatSourceService ?? ServiceLocator().chatSourceService;
 
   // ═══════════════════════════════════════════════════════════════════════════
   //  State

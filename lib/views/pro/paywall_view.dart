@@ -15,10 +15,7 @@ class PaywallView extends StatelessWidget {
   Widget build(BuildContext context) {
     final locator = ServiceLocator();
     return ViewModelProvider<PaywallViewModel>(
-      create: (_) => PaywallViewModel(
-        billing: locator.billingService,
-        proAccess: locator.proAccessService,
-      ),
+      create: (_) => PaywallViewModel(billing: locator.billingService, proAccess: locator.proAccessService),
       builder: (context, viewModel, _) => _PaywallContent(viewModel),
     );
   }

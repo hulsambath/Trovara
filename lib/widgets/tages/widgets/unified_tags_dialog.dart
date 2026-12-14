@@ -77,8 +77,7 @@ class _UnifiedTagsDialogState extends State<_UnifiedTagsDialog> {
 
   void _updateCustomTags(List<CustomTag> newCustomTags) => setState(() => _selectedCustomTags = newCustomTags);
 
-  void _toggle(List<String> list, String id) =>
-      setState(() => list.contains(id) ? list.remove(id) : list.add(id));
+  void _toggle(List<String> list, String id) => setState(() => list.contains(id) ? list.remove(id) : list.add(id));
 
   void _saveAndClose() {
     widget.onActivityChanged(_selectedActivityIds);

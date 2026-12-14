@@ -27,9 +27,7 @@ class StructureAnalyzerService {
 
     for (final node in nodes) {
       final incomingEdges = await graphRepository.getIncomingEdges(node.id);
-      final edgesInCluster = incomingEdges
-          .where((e) => noteIds.contains(e.sourceNode.target?.noteId ?? -1))
-          .length;
+      final edgesInCluster = incomingEdges.where((e) => noteIds.contains(e.sourceNode.target?.noteId ?? -1)).length;
 
       if (edgesInCluster > maxInDegree) {
         maxInDegree = edgesInCluster;
@@ -39,17 +37,14 @@ class StructureAnalyzerService {
 
     _logger.i('Analyzed cluster of ${noteIds.length} notes; root = $rootNoteId');
 
-    return HierarchyCluster(
-      root: rootNoteId,
-      children: noteIds.where((id) => id != rootNoteId).toList(),
-    );
+    return HierarchyCluster(root: rootNoteId, children: noteIds.where((id) => id != rootNoteId).toList());
   }
 
   /// Detect if a graph has cycles
   Future<bool> hasCycles(List<GraphNode> nodes) async =>
-    // TODO: implement DFS cycle detection if needed
-    // For MVP, assume no cycles (user-created hierarchies are typically DAGs)
-    false;
+      // TODO: implement DFS cycle detection if needed
+      // For MVP, assume no cycles (user-created hierarchies are typically DAGs)
+      false;
 
   /// Suggest natural groupings from semantic edges
   /// Used for "these notes form a cluster, make a project?" suggestion
@@ -112,8 +107,5 @@ class HierarchyCluster {
   final int? root; // Most central note ID
   final List<int> children; // All other note IDs
 
-  HierarchyCluster({
-    required this.root,
-    required this.children,
-  });
+  HierarchyCluster({required this.root, required this.children});
 }

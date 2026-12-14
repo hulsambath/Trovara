@@ -139,21 +139,43 @@ class NoteService {
   );
 
   Future<Note> createNoteWithTimestamps({
-    String? syncId, String? title, String? contentJson, String? folderId,
-    List<int> customTagIds = const [], DateTime? createdAt, DateTime? updatedAt,
-    bool isFavorite = false, bool isArchived = false, bool isDeleted = false,
-    DateTime? deletedAt, String? userId,
-    List<String>? moodTags, List<String>? activityTags,
-    List<String>? timeTags, List<String>? personalGrowthTags,
-    String source = 'trovara', List<String>? internalLinks,
+    String? syncId,
+    String? title,
+    String? contentJson,
+    String? folderId,
+    List<int> customTagIds = const [],
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    bool isFavorite = false,
+    bool isArchived = false,
+    bool isDeleted = false,
+    DateTime? deletedAt,
+    String? userId,
+    List<String>? moodTags,
+    List<String>? activityTags,
+    List<String>? timeTags,
+    List<String>? personalGrowthTags,
+    String source = 'trovara',
+    List<String>? internalLinks,
   }) => _factory.createWithTimestamps(
-    syncId: syncId, title: title, contentJson: contentJson, folderId: folderId,
-    customTagIds: customTagIds, createdAt: createdAt, updatedAt: updatedAt,
-    isFavorite: isFavorite, isArchived: isArchived, isDeleted: isDeleted,
-    deletedAt: deletedAt, userId: userId,
-    moodTags: moodTags, activityTags: activityTags,
-    timeTags: timeTags, personalGrowthTags: personalGrowthTags,
-    source: source, internalLinks: internalLinks,
+    syncId: syncId,
+    title: title,
+    contentJson: contentJson,
+    folderId: folderId,
+    customTagIds: customTagIds,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+    isFavorite: isFavorite,
+    isArchived: isArchived,
+    isDeleted: isDeleted,
+    deletedAt: deletedAt,
+    userId: userId,
+    moodTags: moodTags,
+    activityTags: activityTags,
+    timeTags: timeTags,
+    personalGrowthTags: personalGrowthTags,
+    source: source,
+    internalLinks: internalLinks,
   );
 
   /// Updates a note. Set [skipEmbeddingRefresh] for metadata-only updates;
@@ -178,7 +200,8 @@ class NoteService {
   Future<void> softDeleteNoteWithDriveSync(int noteId) => _driveTrashSync.softDeleteWithDriveSync(noteId);
   Future<void> restoreNoteFromTrashWithDriveSync(int noteId) => _driveTrashSync.restoreWithDriveSync(noteId);
   Future<void> permanentDeleteNoteWithDriveSync(int noteId) => _driveTrashSync.permanentDeleteWithDriveSync(noteId);
-  Future<void> permanentlyDeleteNoteOnDrive(String driveFileId) => _driveTrashSync.permanentlyDeleteOnDrive(driveFileId);
+  Future<void> permanentlyDeleteNoteOnDrive(String driveFileId) =>
+      _driveTrashSync.permanentlyDeleteOnDrive(driveFileId);
   Future<void> reconcileTrashStateWithDrive(Map<String, dynamic> driveNoteJson) =>
       _driveTrashSync.reconcileTrashStateWithDrive(driveNoteJson);
 

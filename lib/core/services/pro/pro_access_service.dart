@@ -50,9 +50,4 @@ class ProAccessService extends ChangeNotifier {
   }
 }
 
-enum ProFeature {
-  bulkAnalysis,
-  citationTracking,
-  export,
-  quizGeneration,
-}
+enum ProFeature { bulkAnalysis, citationTracking, export, quizGeneration }

@@ -26,9 +26,7 @@ class _UnlockProBanner extends StatelessWidget {
                 Expanded(
                   child: Text(
                     tr('pro.paywall.banner_unlock'),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onPrimaryContainer,
-                    ),
+                    style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onPrimaryContainer),
                   ),
                 ),
                 Icon(LucideIcons.chevronRight, color: theme.colorScheme.onPrimaryContainer),

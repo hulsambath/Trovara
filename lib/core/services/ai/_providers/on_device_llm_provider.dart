@@ -6,8 +6,7 @@ import 'package:trovara/core/services/ai/_providers/llm_chat_backend.dart';
 /// MediaPipe LLM Inference runtime; the [LlmChatBackend] contract stays identical
 /// so no caller changes when the real engine lands.
 class OnDeviceLlmProvider implements LlmChatBackend {
-  static const String comingSoonAnswer =
-      'On-device AI is being prepared on your device. Please try again shortly.';
+  static const String comingSoonAnswer = 'On-device AI is being prepared on your device. Please try again shortly.';
 
   @override
   Future<String> generate({
