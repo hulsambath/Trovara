@@ -31,20 +31,21 @@ class ChatService {
   ///
   /// If a non-deleted thread already exists for [noteId], it is returned.
   /// Otherwise a new per-note thread is created.
-  Future<ChatThread> startPerNoteThread(int noteId) async {
-    final existing = _threadRepository.getThreadsByNote(noteId);
+  Future<ChatThread> startPerNoteThread(int noteId, {String? userId}) async {
+    final existing = _threadRepository.getThreadsByNote(noteId, userId: userId);
     if (existing.isNotEmpty) return existing.first;
 
-    return await _threadRepository.createThread(type: 'per_note', noteId: noteId, title: null);
+    return await _threadRepository.createThread(type: 'per_note', noteId: noteId, title: null, userId: userId);
   }
 
   /// Create a new global chat thread (not tied to any note).
-  Future<ChatThread> startGlobalThread({String? title}) async =>
-      _threadRepository.createThread(type: 'global', title: title ?? 'New chat');
+  Future<ChatThread> startGlobalThread({String? title, String? userId}) async =>
+      _threadRepository.createThread(type: 'global', title: title ?? 'New chat', userId: userId);
 
-  List<ChatThread> getThreadsByNote(int noteId) => _threadRepository.getThreadsByNote(noteId);
+  List<ChatThread> getThreadsByNote(int noteId, {String? userId}) =>
+      _threadRepository.getThreadsByNote(noteId, userId: userId);
 
-  List<ChatThread> getGlobalThreads() => _threadRepository.getGlobalThreads();
+  List<ChatThread> getGlobalThreads({String? userId}) => _threadRepository.getGlobalThreads(userId: userId);
 
   ChatThread? getThreadById(int id) => _threadRepository.getThreadById(id);
 
@@ -135,12 +136,27 @@ class ChatService {
   //  Export / Import (for Google Drive backup)
   // ═══════════════════════════════════════════════════════════════════════════
 
+  /// Assigns [googleAccountId] to any legacy/anonymous threads (`userId == null`).
+  ///
+  /// Called on startup (when already signed in), sign-in, and Drive sync so
+  /// pre-upgrade local chat history remains visible and exportable.
+  Future<void> claimAnonymousThreadsForUser(String googleAccountId) async {
+    final anonymousThreads = _threadRepository.getAllThreads(userId: null);
+    if (anonymousThreads.isEmpty) return;
+
+    for (final thread in anonymousThreads) {
+      thread.userId = googleAccountId;
+      await _threadRepository.upsertThread(thread);
+    }
+    _logger.i('Claimed ${anonymousThreads.length} legacy chat thread(s) for userId=$googleAccountId');
+  }
+
   /// Export all non-deleted threads (global and per-note) and their messages to JSON.
-  Map<String, dynamic> exportAllToJson() {
+  Map<String, dynamic> exportAllToJson({String? userId}) {
     final threads = <Map<String, dynamic>>[];
     final messages = <Map<String, dynamic>>[];
 
-    final allThreads = _threadRepository.getAllThreads();
+    final allThreads = _threadRepository.getAllThreads(userId: userId);
     for (final thread in allThreads) {
       threads.add(thread.toJson());
       final threadMessages = _messageRepository.getMessagesForThread(thread.id);
@@ -153,7 +169,7 @@ class ChatService {
   }
 
   /// Import threads and messages from JSON (upsert semantics).
-  Future<void> importAllFromJson(Map<String, dynamic> json) async {
+  Future<void> importAllFromJson(Map<String, dynamic> json, {String? userId}) async {
     final threadsRaw = json['threads'] as List<dynamic>? ?? [];
     final messagesRaw = json['messages'] as List<dynamic>? ?? [];
 
@@ -161,6 +177,9 @@ class ChatService {
 
     for (final t in threadsRaw) {
       final importThread = ChatThread.fromJson(Map<String, dynamic>.from(t as Map));
+      if (importThread.userId == null && userId != null) {
+        importThread.userId = userId;
+      }
       final existing = _threadRepository.getThreadById(importThread.id);
       if (existing != null) {
         if (importThread.updatedAt.isAfter(existing.updatedAt)) {
@@ -168,10 +187,14 @@ class ChatService {
             ..title = importThread.title
             ..type = importThread.type
             ..noteId = importThread.noteId
+            ..userId = importThread.userId ?? existing.userId ?? userId
             ..isDeleted = importThread.isDeleted
             ..deletedAt = importThread.deletedAt
             ..updatedAt = importThread.updatedAt;
           await _threadRepository.updateThread(existing);
+        } else if (existing.userId == null && (importThread.userId ?? userId) != null) {
+          existing.userId = importThread.userId ?? userId;
+          await _threadRepository.upsertThread(existing);
         }
       } else {
         await _threadRepository.upsertThread(importThread);
@@ -205,8 +228,8 @@ class ChatService {
   }
 
   /// Merge local data with remote data (latest updatedAt wins).
-  Map<String, dynamic> mergeWithRemoteData(Map<String, dynamic> remoteData) {
-    final localData = exportAllToJson();
+  Map<String, dynamic> mergeWithRemoteData(Map<String, dynamic> remoteData, {String? userId}) {
+    final localData = exportAllToJson(userId: userId);
 
     final mergedThreads = _mergeEntities(
       local: localData['threads'] as List<Map<String, dynamic>>,

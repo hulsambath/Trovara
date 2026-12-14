@@ -117,7 +117,7 @@ class GoogleDriveSyncService {
       // Assign userId to anonymous notes (userId == null) now that we have a Google account
       final currentUser = _driveService.currentUser;
       if (currentUser != null) {
-        await _assignUserIdToAnonymousNotes(currentUser.id);
+        await claimAnonymousNotesForUser(currentUser.id);
       }
 
       return await syncWithGoogleDrive();
@@ -132,7 +132,7 @@ class GoogleDriveSyncService {
   /// When a user first syncs with Google Drive, their existing local notes
   /// (created anonymously) are claimed by setting userId to the Google
   /// account `sub` identifier.
-  Future<void> _assignUserIdToAnonymousNotes(String googleAccountId) async {
+  Future<void> claimAnonymousNotesForUser(String googleAccountId) async {
     try {
       final allNotes = _noteService.notes + _noteService.deletedNotes;
       int assigned = 0;

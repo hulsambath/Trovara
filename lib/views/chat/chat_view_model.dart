@@ -30,15 +30,25 @@ class ChatViewModel extends BaseViewModel {
   final ChatService _chatService;
   final ChatSourceService _chatSourceService;
   final ChatTierResolver _tierResolver = ServiceLocator().chatTierResolver;
-  final Logger _logger = Logger();
+  final String? Function() _currentUserIdProvider;
+  final Logger _logger;
 
   /// Active chat quality tier (drives the tier badge + upgrade nudge).
   ChatTier get chatTier => _tierResolver.resolveTier();
 
-  ChatViewModel({RagService? ragService, ChatService? chatService, ChatSourceService? chatSourceService})
-    : _ragService = ragService ?? ServiceLocator().ragService,
-      _chatService = chatService ?? ServiceLocator().chatService,
-      _chatSourceService = chatSourceService ?? ServiceLocator().chatSourceService;
+  ChatViewModel({
+    RagService? ragService,
+    ChatService? chatService,
+    ChatSourceService? chatSourceService,
+    String? Function()? currentUserIdProvider,
+    Logger? logger,
+  }) : _ragService = ragService ?? ServiceLocator().ragService,
+       _chatService = chatService ?? ServiceLocator().chatService,
+       _chatSourceService = chatSourceService ?? ServiceLocator().chatSourceService,
+       _currentUserIdProvider = currentUserIdProvider ?? (() => ServiceLocator().googleDriveService.currentUser?.id),
+       _logger = logger ?? Logger();
+
+  String? get _currentUserId => _currentUserIdProvider();
 
   // ═══════════════════════════════════════════════════════════════════════════
   //  State
@@ -76,7 +86,11 @@ class ChatViewModel extends BaseViewModel {
 
   /// Load an existing thread and restore its messages into the UI.
   Future<void> loadThread(ChatThread thread) async {
-    _logger.d('Chat action: load thread ${thread.id} (${thread.title ?? 'New conversation'})');
+    if (thread.userId != _currentUserId) {
+      _logger.w('Chat action: blocked loading thread ${thread.id} owned by another account');
+      return;
+    }
+    _logger.d('Chat action: load thread ${thread.id}');
     _currentThread = thread;
     _messages.clear();
 
@@ -102,7 +116,7 @@ class ChatViewModel extends BaseViewModel {
   Future<ChatThread> _ensureThread() async {
     if (_currentThread != null) return _currentThread!;
 
-    _currentThread = await _chatService.startGlobalThread(title: null);
+    _currentThread = await _chatService.startGlobalThread(title: null, userId: _currentUserId);
     _logger.i('Created new chat thread: ${_currentThread!.id}');
     return _currentThread!;
   }
@@ -120,7 +134,7 @@ class ChatViewModel extends BaseViewModel {
     }
 
     final thread = await _ensureThread();
-    _logger.d('Chat action: send message (thread=${thread.id}) text="$trimmed"');
+    _logger.d('Chat action: send message (thread=${thread.id}, length=${trimmed.length})');
 
     // Persist user message
     await _chatService.addUserMessage(thread, trimmed);
@@ -256,9 +270,8 @@ class ChatViewModel extends BaseViewModel {
       return;
     }
 
-    for (final note in notes) {
-      _logger.d('Source debug note ${note.id}: ${note.toJson()}');
-    }
+    final metadata = notes.map((n) => 'id=${n.id}(len=${n.contentJson.length})').join(', ');
+    _logger.d('Source debug: resolved ${notes.length} note(s) [$metadata]');
   }
 
   bool _shouldMarkRagMessageAsError(String message) {

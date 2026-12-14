@@ -25,6 +25,7 @@ class NoteService {
   final INoteRepository _noteRepository;
   final IFolderRepository _folderRepository;
   final EmbeddingService? _embeddingService;
+  final String? Function() _currentUserIdProvider;
   final Logger _logger = Logger();
 
   late final NoteTombstoneRegistry _tombstones;
@@ -41,9 +42,11 @@ class NoteService {
     GoogleDriveService? driveService,
     EmbeddingService? embeddingService,
     CustomTagService? customTagService,
+    String? Function()? currentUserIdProvider,
   }) : _noteRepository = noteRepository,
        _folderRepository = folderRepository,
-       _embeddingService = embeddingService {
+       _embeddingService = embeddingService,
+       _currentUserIdProvider = currentUserIdProvider ?? (() => driveService?.currentUser?.id) {
     _tombstones = NoteTombstoneRegistry(logger: _logger);
     _factory = NoteFactory(
       noteRepository: _noteRepository,
@@ -104,15 +107,28 @@ class NoteService {
     'deletedSyncIds': _tombstones.asList(),
   };
 
+  String? get _activeUserId => _currentUserIdProvider();
+
   Future<ImportResult> importFromAdapter(
     NoteImportAdapter adapter,
     dynamic rawInput, {
     String? targetFolderId,
+    String? userId,
     bool verbose = false,
-  }) => _adapterImport.run(adapter, rawInput, targetFolderId: targetFolderId, verbose: verbose);
+  }) => _adapterImport.run(
+    adapter,
+    rawInput,
+    targetFolderId: targetFolderId,
+    userId: userId ?? _activeUserId,
+    verbose: verbose,
+  );
 
-  Future<void> importAllFromJson(Map<String, dynamic> json, {String source = 'unknown', bool verbose = false}) =>
-      _jsonImport.run(json, source: source, verbose: verbose);
+  Future<void> importAllFromJson(
+    Map<String, dynamic> json, {
+    String source = 'unknown',
+    String? userId,
+    bool verbose = false,
+  }) => _jsonImport.run(json, source: source, userId: userId ?? _activeUserId, verbose: verbose);
 
   Future<Map<String, dynamic>> mergeWithRemoteData(Map<String, dynamic> remoteData) async =>
       NoteMergeEngine.merge(exportAllToJson(), remoteData, logger: _logger);
@@ -135,7 +151,7 @@ class NoteService {
     contentJson: contentJson,
     folderId: folderId,
     customTagIds: customTagIds,
-    userId: userId,
+    userId: userId ?? _activeUserId,
   );
 
   Future<Note> createNoteWithTimestamps({
@@ -169,7 +185,7 @@ class NoteService {
     isArchived: isArchived,
     isDeleted: isDeleted,
     deletedAt: deletedAt,
-    userId: userId,
+    userId: userId ?? _activeUserId,
     moodTags: moodTags,
     activityTags: activityTags,
     timeTags: timeTags,

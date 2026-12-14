@@ -25,10 +25,7 @@ class _SearchTestNoteRepo implements INoteRepository {
   List<Note> getActiveNotes() => _notes.where((n) => !n.isDeleted).toList();
 
   @override
-  List<Note> getActiveNotesForUser(String? userId) {
-    if (userId == null) return getActiveNotes();
-    return getActiveNotes().where((n) => n.userId == null || n.userId == userId).toList();
-  }
+  List<Note> getActiveNotesForUser(String? userId) => getActiveNotes().where((n) => n.userId == userId).toList();
 
   @override
   Future<void> initialize() async {}
@@ -462,17 +459,15 @@ void main() {
   });
 
   group('SearchViewModel source notes scope', () {
-    test('uses notesForUser when a signed-in user id is resolved', () {
+    test('uses notesForUser and excludes other accounts and anonymous notes when signed in', () {
       final repo = _SearchTestNoteRepo([
         _note(id: 1, title: 'mine', userId: 'u1'),
         _note(id: 2, title: 'other', userId: 'u2'),
-        // Anonymous note still in scope for u1; title must match query "e".
         _note(id: 3, title: 'extra', userId: null),
       ]);
       final vm = _vm(repo, currentUserIdForTest: () => 'u1')..setQuery('e');
       final ids = vm.filteredNotes.map((n) => n.id).toSet();
-      expect(ids.contains(2), false);
-      expect(ids, containsAll([1, 3]));
+      expect(ids, equals({1}));
     });
   });
 

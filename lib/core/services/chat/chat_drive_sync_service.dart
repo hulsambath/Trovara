@@ -35,11 +35,16 @@ class ChatDriveSyncService {
 
       Map<String, dynamic> mergedData;
 
+      final currentUserId = _driveService.currentUser?.id;
+      if (currentUserId != null) {
+        await _chatService.claimAnonymousThreadsForUser(currentUserId);
+      }
+
       if (driveData != null) {
-        mergedData = _chatService.mergeWithRemoteData(driveData);
+        mergedData = _chatService.mergeWithRemoteData(driveData, userId: currentUserId);
 
         await _chatService
-            .importAllFromJson(mergedData)
+            .importAllFromJson(mergedData, userId: currentUserId)
             .timeout(
               const Duration(seconds: 30),
               onTimeout: () {
@@ -47,7 +52,7 @@ class ChatDriveSyncService {
               },
             );
       } else {
-        mergedData = _chatService.exportAllToJson();
+        mergedData = _chatService.exportAllToJson(userId: currentUserId);
       }
 
       await _driveService

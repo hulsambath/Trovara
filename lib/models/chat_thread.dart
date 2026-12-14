@@ -24,6 +24,9 @@ class ChatThread {
   DateTime createdAt;
   DateTime updatedAt;
 
+  /// Owner's Google account ID (`sub`), or null for anonymous local threads.
+  String? userId;
+
   /// Optional soft-delete flag for future extensibility.
   /// Currently not used by merge logic but reserved so we
   /// can support trashing threads without losing history.
@@ -37,6 +40,7 @@ class ChatThread {
     required this.type,
     this.noteId,
     this.title,
+    this.userId,
     DateTime? createdAt,
     DateTime? updatedAt,
     this.isDeleted = false,
@@ -63,6 +67,7 @@ class ChatThread {
     'type': type,
     'noteId': noteId,
     'title': title,
+    'userId': userId,
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
     'isDeleted': isDeleted,
@@ -74,6 +79,7 @@ class ChatThread {
     type: json['type'] as String? ?? 'global',
     noteId: json['noteId'] as int?,
     title: json['title'] as String?,
+    userId: json['userId'] as String?,
     createdAt: _parseDate(json['createdAt']),
     updatedAt: _parseDate(json['updatedAt']),
     isDeleted: json['isDeleted'] as bool? ?? false,

@@ -412,7 +412,7 @@ final _entities = <obx_int.ModelEntity>[
   obx_int.ModelEntity(
     id: const obx_int.IdUid(7, 4384572733254933868),
     name: 'ChatThread',
-    lastPropertyId: const obx_int.IdUid(8, 3116776367526658646),
+    lastPropertyId: const obx_int.IdUid(9, 5442665111870593373),
     flags: 0,
     properties: <obx_int.ModelProperty>[
       obx_int.ModelProperty(
@@ -461,6 +461,12 @@ final _entities = <obx_int.ModelEntity>[
         id: const obx_int.IdUid(8, 3116776367526658646),
         name: 'deletedAt',
         type: 10,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(9, 5442665111870593373),
+        name: 'userId',
+        type: 9,
         flags: 0,
       ),
     ],
@@ -1251,7 +1257,10 @@ obx_int.ModelDefinition getObjectBoxModel() {
         final titleOffset = object.title == null
             ? null
             : fbb.writeString(object.title!);
-        fbb.startTable(9);
+        final userIdOffset = object.userId == null
+            ? null
+            : fbb.writeString(object.userId!);
+        fbb.startTable(10);
         fbb.addInt64(0, object.id);
         fbb.addOffset(1, typeOffset);
         fbb.addInt64(2, object.noteId);
@@ -1260,6 +1269,7 @@ obx_int.ModelDefinition getObjectBoxModel() {
         fbb.addInt64(5, object.updatedAt.millisecondsSinceEpoch);
         fbb.addBool(6, object.isDeleted);
         fbb.addInt64(7, object.deletedAt?.millisecondsSinceEpoch);
+        fbb.addOffset(8, userIdOffset);
         fbb.finish(fbb.endTable());
         return object.id;
       },
@@ -1288,6 +1298,9 @@ obx_int.ModelDefinition getObjectBoxModel() {
         final titleParam = const fb.StringReader(
           asciiOptimization: true,
         ).vTableGetNullable(buffer, rootOffset, 10);
+        final userIdParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGetNullable(buffer, rootOffset, 20);
         final createdAtParam = DateTime.fromMillisecondsSinceEpoch(
           const fb.Int64Reader().vTableGet(buffer, rootOffset, 12, 0),
         );
@@ -1308,6 +1321,7 @@ obx_int.ModelDefinition getObjectBoxModel() {
           type: typeParam,
           noteId: noteIdParam,
           title: titleParam,
+          userId: userIdParam,
           createdAt: createdAtParam,
           updatedAt: updatedAtParam,
           isDeleted: isDeletedParam,
@@ -1899,6 +1913,11 @@ class ChatThread_ {
   /// See [ChatThread.deletedAt].
   static final deletedAt = obx.QueryDateProperty<ChatThread>(
     _entities[5].properties[7],
+  );
+
+  /// See [ChatThread.userId].
+  static final userId = obx.QueryStringProperty<ChatThread>(
+    _entities[5].properties[8],
   );
 }
 

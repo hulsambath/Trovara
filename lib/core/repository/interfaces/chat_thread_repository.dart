@@ -11,17 +11,17 @@ abstract class IChatThreadRepository {
   /// Get a single thread by ID.
   ChatThread? getThreadById(int id);
 
-  /// Get all non-deleted threads associated with a specific note.
-  List<ChatThread> getThreadsByNote(int noteId);
+  /// Get all non-deleted threads associated with a specific note, scoped to [userId].
+  List<ChatThread> getThreadsByNote(int noteId, {String? userId});
 
-  /// Get all non-deleted global threads (not tied to any note).
-  List<ChatThread> getGlobalThreads();
+  /// Get all non-deleted global threads (not tied to any note), scoped to [userId].
+  List<ChatThread> getGlobalThreads({String? userId});
 
-  /// Get all non-deleted threads (both global and per-note).
-  List<ChatThread> getAllThreads();
+  /// Get all non-deleted threads (both global and per-note), scoped to [userId].
+  List<ChatThread> getAllThreads({String? userId});
 
   /// Create a new chat thread.
-  Future<ChatThread> createThread({required String type, int? noteId, String? title});
+  Future<ChatThread> createThread({required String type, int? noteId, String? title, String? userId});
 
   /// Update an existing thread.
   Future<void> updateThread(ChatThread thread);

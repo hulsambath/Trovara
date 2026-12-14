@@ -18,33 +18,36 @@ class ObjectBoxChatThreadRepository extends BaseRepository implements IChatThrea
     _isInitialized = true;
   }
 
+  Condition<ChatThread> _userOwnershipCondition(String? userId) =>
+      userId == null ? ChatThread_.userId.isNull() : ChatThread_.userId.equals(userId);
+
   @override
   ChatThread? getThreadById(int id) => _threadBox.get(id);
 
   @override
-  List<ChatThread> getThreadsByNote(int noteId) => _threadBox
-      .query(ChatThread_.noteId.equals(noteId) & ChatThread_.isDeleted.equals(false))
+  List<ChatThread> getThreadsByNote(int noteId, {String? userId}) => _threadBox
+      .query(ChatThread_.noteId.equals(noteId) & ChatThread_.isDeleted.equals(false) & _userOwnershipCondition(userId))
       .order(ChatThread_.updatedAt, flags: Order.descending)
       .build()
       .find();
 
   @override
-  List<ChatThread> getGlobalThreads() => _threadBox
-      .query(ChatThread_.type.equals('global') & ChatThread_.isDeleted.equals(false))
+  List<ChatThread> getGlobalThreads({String? userId}) => _threadBox
+      .query(ChatThread_.type.equals('global') & ChatThread_.isDeleted.equals(false) & _userOwnershipCondition(userId))
       .order(ChatThread_.updatedAt, flags: Order.descending)
       .build()
       .find();
 
   @override
-  List<ChatThread> getAllThreads() => _threadBox
-      .query(ChatThread_.isDeleted.equals(false))
+  List<ChatThread> getAllThreads({String? userId}) => _threadBox
+      .query(ChatThread_.isDeleted.equals(false) & _userOwnershipCondition(userId))
       .order(ChatThread_.updatedAt, flags: Order.descending)
       .build()
       .find();
 
   @override
-  Future<ChatThread> createThread({required String type, int? noteId, String? title}) async {
-    final thread = ChatThread(type: type, noteId: noteId, title: title);
+  Future<ChatThread> createThread({required String type, int? noteId, String? title, String? userId}) async {
+    final thread = ChatThread(type: type, noteId: noteId, title: title, userId: userId);
 
     final id = _threadBox.put(thread);
     thread.id = id;

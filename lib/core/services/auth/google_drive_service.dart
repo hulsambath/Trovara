@@ -1,42 +1,53 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:http/http.dart' as http;
 import 'package:logger/logger.dart';
 import 'package:trovara/core/storage/google_drive_auth_storage.dart';
+import 'package:trovara/core/storage/secure_key_value_store.dart';
 
 /// Handles Google authentication and Drive AppData backup/restore.
 class GoogleDriveService {
   final Logger _logger = Logger();
 
-  late final GoogleSignIn _googleSignIn;
+  final GoogleSignIn _googleSignIn;
+  final http.Client? _httpClient;
+  final SecureKeyValueStore? _secureStore;
+  _GoogleAuthClient? _authClient;
   drive.DriveApi? _driveApi;
   bool _isInitialized = false;
 
-  GoogleDriveService() {
-    _googleSignIn = GoogleSignIn(
-      scopes: <String>[
-        drive.DriveApi.driveAppdataScope, // Access to AppData folder
-        'email',
-        'profile',
-      ],
-    );
-  }
+  GoogleDriveService({GoogleSignIn? googleSignIn, http.Client? httpClient, SecureKeyValueStore? secureStore})
+    : _googleSignIn =
+          googleSignIn ??
+          GoogleSignIn(
+            scopes: <String>[
+              drive.DriveApi.driveAppdataScope, // Access to AppData folder
+              'email',
+              'profile',
+            ],
+          ),
+      _httpClient = httpClient,
+      _secureStore = secureStore;
+
+  @visibleForTesting
+  http.Client? get authClientForTest => _authClient;
 
   Future<void> initialize() async {
     if (_isInitialized) return;
-    final wasSignedIn = await GoogleDriveSignedInStorage().read() ?? false;
+    final wasSignedIn = await GoogleDriveSignedInStorage(secureStore: _secureStore).read() ?? false;
     if (wasSignedIn) {
       try {
         await _googleSignIn.signInSilently();
         if (_googleSignIn.currentUser != null) {
           await _ensureDriveApi();
         } else {
-          await GoogleDriveSignedInStorage().write(false);
+          await GoogleDriveSignedInStorage(secureStore: _secureStore).write(false);
         }
       } catch (_) {
-        await GoogleDriveSignedInStorage().write(false);
+        await GoogleDriveSignedInStorage(secureStore: _secureStore).write(false);
       }
     }
     _isInitialized = true;
@@ -47,11 +58,11 @@ class GoogleDriveService {
       final account = await _googleSignIn.signInSilently() ?? await _googleSignIn.signIn();
       if (account != null) {
         await _ensureDriveApi();
-        await GoogleDriveSignedInStorage().write(true);
-        await GoogleDriveAccountEmailStorage().write(account.email);
-        await GoogleDriveAccountIdStorage().write(account.id);
-        await GoogleDriveAccountNameStorage().write(account.displayName);
-        await GoogleDriveAccountPhotoUrlStorage().write(account.photoUrl);
+        await GoogleDriveSignedInStorage(secureStore: _secureStore).write(true);
+        await GoogleDriveAccountEmailStorage(secureStore: _secureStore).write(account.email);
+        await GoogleDriveAccountIdStorage(secureStore: _secureStore).write(account.id);
+        await GoogleDriveAccountNameStorage(secureStore: _secureStore).write(account.displayName);
+        await GoogleDriveAccountPhotoUrlStorage(secureStore: _secureStore).write(account.photoUrl);
       }
       return account;
     } catch (e) {
@@ -64,12 +75,14 @@ class GoogleDriveService {
     try {
       await _googleSignIn.disconnect();
       _driveApi = null;
+      _authClient?.close();
+      _authClient = null;
       // Clear persisted
-      await GoogleDriveSignedInStorage().write(false);
-      await GoogleDriveAccountEmailStorage().write(null);
-      await GoogleDriveAccountIdStorage().write(null);
-      await GoogleDriveAccountNameStorage().write(null);
-      await GoogleDriveAccountPhotoUrlStorage().write(null);
+      await GoogleDriveSignedInStorage(secureStore: _secureStore).write(false);
+      await GoogleDriveAccountEmailStorage(secureStore: _secureStore).write(null);
+      await GoogleDriveAccountIdStorage(secureStore: _secureStore).write(null);
+      await GoogleDriveAccountNameStorage(secureStore: _secureStore).write(null);
+      await GoogleDriveAccountPhotoUrlStorage(secureStore: _secureStore).write(null);
     } catch (e) {
       _logger.w('Google sign-out error: $e');
     }
@@ -80,12 +93,14 @@ class GoogleDriveService {
   GoogleSignInAccount? get currentUser => _googleSignIn.currentUser;
 
   Future<void> _ensureDriveApi() async {
-    if (_driveApi != null) return;
     final authHeaders = await _googleSignIn.currentUser?.authHeaders;
-    if (authHeaders == null) throw StateError('No auth headers, user not signed in');
+    if (authHeaders == null) {
+      _driveApi = null;
+      throw StateError('No auth headers, user not signed in');
+    }
 
-    final client = _GoogleAuthClient(authHeaders);
-    _driveApi = drive.DriveApi(client);
+    _authClient ??= _GoogleAuthClient(() async => await _googleSignIn.currentUser?.authHeaders, inner: _httpClient);
+    _driveApi ??= drive.DriveApi(_authClient!);
   }
 
   /// Ensure Drive API is available, with authentication refresh if needed
@@ -217,16 +232,31 @@ class GoogleDriveService {
   }
 }
 
-/// Simple auth client that injects GoogleSignIn auth headers into requests.
+/// Simple auth client that fetches fresh GoogleSignIn auth headers per request.
 class _GoogleAuthClient extends http.BaseClient {
-  final Map<String, String> _headers;
-  final http.Client _inner = http.Client();
+  final Future<Map<String, String>?> Function() _authHeadersProvider;
+  final http.Client _inner;
+  final bool _ownsInner;
 
-  _GoogleAuthClient(this._headers);
+  _GoogleAuthClient(this._authHeadersProvider, {http.Client? inner})
+    : _inner = inner ?? http.Client(),
+      _ownsInner = inner == null;
 
   @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) {
-    request.headers.addAll(_headers);
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final headers = await _authHeadersProvider();
+    if (headers == null) {
+      throw StateError('No auth headers, user not signed in');
+    }
+    request.headers.addAll(headers);
     return _inner.send(request);
+  }
+
+  @override
+  void close() {
+    if (_ownsInner) {
+      _inner.close();
+    }
+    super.close();
   }
 }

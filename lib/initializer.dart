@@ -24,6 +24,10 @@ class Initializer {
     await ServiceLocator().initialize();
     // Initialize Google Drive session (silent restore if previously signed in)
     await ServiceLocator().googleDriveService.initialize();
+    final currentUser = ServiceLocator().googleDriveService.currentUser;
+    if (currentUser != null) {
+      await ServiceLocator().chatService.claimAnonymousThreadsForUser(currentUser.id);
+    }
 
     // Initialize Shorebird Code Push updater (non-blocking).
     // auto_update is disabled in shorebird.yaml, so trigger a background check.

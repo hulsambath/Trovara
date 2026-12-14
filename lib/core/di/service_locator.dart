@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:trovara/constants/config_constants.dart';
 import 'package:trovara/core/repository/base/objectbox_store_manager.dart';
 import 'package:trovara/core/repository/implementations/objectbox_chat_message_repository.dart';
@@ -48,6 +49,8 @@ import 'package:trovara/core/services/notes/note_service.dart';
 import 'package:trovara/core/services/pro/pro_access_service.dart';
 import 'package:trovara/core/services/quiz/quiz_generator_service.dart';
 import 'package:trovara/core/services/sync/google_drive_sync_service.dart';
+import 'package:trovara/core/storage/flutter_secure_key_value_store.dart';
+import 'package:trovara/core/storage/secure_key_value_store.dart';
 
 /// Service Locator for dependency injection
 /// Follows Dependency Inversion Principle - provides abstractions, not concrete implementations
@@ -90,6 +93,7 @@ class ServiceLocator {
   QuizGeneratorService? _quizGeneratorService;
   IBillingService? _billingService;
   ByokKeyStore? _byokKeyStore;
+  SecureKeyValueStore? _secureKeyValueStore;
   ChatTierResolver? _chatTierResolver;
 
   /// Get the note repository instance
@@ -151,7 +155,11 @@ class ServiceLocator {
 
   /// Get the vector search service instance
   VectorSearchService get vectorSearchService {
-    _vectorSearchService ??= VectorSearchService(repository: embeddingRepository);
+    _vectorSearchService ??= VectorSearchService(
+      repository: embeddingRepository,
+      allowedNoteIdsProvider: () =>
+          noteRepository.getActiveNotesForUser(googleDriveService.currentUser?.id).map((n) => n.id).toSet(),
+    );
     return _vectorSearchService!;
   }
 
@@ -380,8 +388,19 @@ class ServiceLocator {
     return _billingService!;
   }
 
+  /// Encrypted key-value store for sensitive credentials.
+  SecureKeyValueStore get secureKeyValueStore => _secureKeyValueStore ??= FlutterSecureKeyValueStore();
+
+  /// Overrides [secureKeyValueStore] in tests so headless test suites do not
+  /// invoke platform channels.
+  @visibleForTesting
+  void setSecureKeyValueStoreForTest(SecureKeyValueStore store) {
+    _secureKeyValueStore = store;
+    _byokKeyStore = null;
+  }
+
   /// Free-tier bring-your-own-key store.
-  ByokKeyStore get byokKeyStore => _byokKeyStore ??= ByokKeyStore();
+  ByokKeyStore get byokKeyStore => _byokKeyStore ??= ByokKeyStore(secureStore: secureKeyValueStore);
 
   /// Single decision point for chat tier + engine.
   ChatTierResolver get chatTierResolver =>
@@ -456,6 +475,7 @@ class ServiceLocator {
     _multiQueryExpansionService = null;
     _ragService = null;
     _byokKeyStore = null;
+    _secureKeyValueStore = null;
     _chatTierResolver = null;
   }
 }

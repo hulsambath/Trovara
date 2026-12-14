@@ -1,12 +1,21 @@
-import 'base_storage/bool_storage.dart';
-import 'base_storage/string_storage.dart';
+import 'preference_storage/secure_storage.dart';
 
-class GoogleDriveSignedInStorage extends BoolStorage {}
+class GoogleDriveSignedInStorage extends SecureStorage<bool> {
+  GoogleDriveSignedInStorage({super.secureStore});
+}
 
-class GoogleDriveAccountEmailStorage extends StringStorage {}
+class GoogleDriveAccountEmailStorage extends SecureStorage<String> {
+  GoogleDriveAccountEmailStorage({super.secureStore});
+}
 
-class GoogleDriveAccountIdStorage extends StringStorage {}
+class GoogleDriveAccountIdStorage extends SecureStorage<String> {
+  GoogleDriveAccountIdStorage({super.secureStore});
+}
 
-class GoogleDriveAccountNameStorage extends StringStorage {}
+class GoogleDriveAccountNameStorage extends SecureStorage<String> {
+  GoogleDriveAccountNameStorage({super.secureStore});
+}
 
-class GoogleDriveAccountPhotoUrlStorage extends StringStorage {}
+class GoogleDriveAccountPhotoUrlStorage extends SecureStorage<String> {
+  GoogleDriveAccountPhotoUrlStorage({super.secureStore});
+}
