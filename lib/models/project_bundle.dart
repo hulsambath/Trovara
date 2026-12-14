@@ -30,12 +30,7 @@ class ProjectBundle {
   @Property(type: PropertyType.date)
   DateTime updatedAt = DateTime.now();
 
-  ProjectBundle({
-    required this.name,
-    this.description,
-    this.noteIdsJson = '[]',
-    this.isShared = false,
-  });
+  ProjectBundle({required this.name, this.description, this.noteIdsJson = '[]', this.isShared = false});
 
   /// Parse note IDs from JSON string
   List<int> get noteIds {

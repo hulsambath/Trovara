@@ -23,7 +23,5 @@ class GraphNode {
   /// Bidirectional: edges where this node is target
   final incomingEdges = <GraphEdge>[];
 
-  GraphNode({
-    required this.noteId,
-  });
+  GraphNode({required this.noteId});
 }

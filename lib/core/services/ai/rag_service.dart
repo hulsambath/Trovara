@@ -69,11 +69,7 @@ class RagService {
     required List<List<String>> rankedKeysPerQuery,
     required Map<String, double> similarityByKey,
     int rrfK = 60,
-  }) => RagRetriever.rrfFuse(
-    rankedKeysPerQuery: rankedKeysPerQuery,
-    similarityByKey: similarityByKey,
-    rrfK: rrfK,
-  );
+  }) => RagRetriever.rrfFuse(rankedKeysPerQuery: rankedKeysPerQuery, similarityByKey: similarityByKey, rrfK: rrfK);
 
   RagService({
     required EmbeddingService embeddingService,
@@ -277,12 +273,7 @@ class RagService {
     double minScore = defaultMinScore,
     // ignore: unused_parameter
     int maxNotes = defaultMaxNotes, // ignored (single-turn chunk-centric mode)
-  }) => _attribution.sourceTitles(
-    userQuestion,
-    priorTurns: priorTurns,
-    searchTopK: searchTopK,
-    minScore: minScore,
-  );
+  }) => _attribution.sourceTitles(userQuestion, priorTurns: priorTurns, searchTopK: searchTopK, minScore: minScore);
 
   /// Fully-hydrated note entities used as sources, for debugging.
   Future<List<Note>> getSourceDebugNotes(

@@ -23,11 +23,7 @@ class StorypadConverter {
   /// Heuristic: scans for a folder/category/notebook table for folders, scores
   /// remaining tables to identify the notes table, and best-effort maps the
   /// columns. Skips rows that fail to convert and logs them.
-  Map<String, dynamic> convert(
-    Map<String, dynamic> storypadJson, {
-    required String source,
-    required bool verbose,
-  }) {
+  Map<String, dynamic> convert(Map<String, dynamic> storypadJson, {required String source, required bool verbose}) {
     final tablesRaw = storypadJson['tables'];
     final tables = _normalizeStorypadTables(tablesRaw, source: source, verbose: verbose);
 

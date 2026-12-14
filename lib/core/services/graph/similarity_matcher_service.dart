@@ -35,10 +35,7 @@ class SimilarityMatcherService {
 
   /// Find the most similar embedding from a list
   /// Returns index and similarity score
-  (int index, double similarity)? findMostSimilar(
-    List<double> query,
-    List<List<double>> candidates,
-  ) {
+  (int index, double similarity)? findMostSimilar(List<double> query, List<List<double>> candidates) {
     if (candidates.isEmpty) return null;
 
     double maxSimilarity = -1.0;

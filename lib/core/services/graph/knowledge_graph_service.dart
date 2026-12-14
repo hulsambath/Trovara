@@ -15,11 +15,7 @@ class KnowledgeGraphService {
 
   static final _logger = Logger();
 
-  KnowledgeGraphService({
-    required this.graphRepository,
-    required this.embeddingService,
-    this.embeddingRepository,
-  });
+  KnowledgeGraphService({required this.graphRepository, required this.embeddingService, this.embeddingRepository});
 
   /// Analyze a note and build/update its graph representation
   /// Triggered on note save
@@ -96,9 +92,5 @@ class GraphStats {
   final int totalCitations;
   final int confirmedCitations;
 
-  GraphStats({
-    required this.topConcepts,
-    required this.totalCitations,
-    required this.confirmedCitations,
-  });
+  GraphStats({required this.topConcepts, required this.totalCitations, required this.confirmedCitations});
 }

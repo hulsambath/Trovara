@@ -47,10 +47,9 @@ class CompactCustomTagsWidget extends StatelessWidget {
     ),
     child: Text(
       tag,
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-        color: Theme.of(context).colorScheme.onSecondaryContainer,
-        fontSize: 11,
-      ),
+      style: Theme.of(
+        context,
+      ).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSecondaryContainer, fontSize: 11),
     ),
   );
 
@@ -63,11 +62,9 @@ class CompactCustomTagsWidget extends StatelessWidget {
     ),
     child: Text(
       tag.name,
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-        color: tag.displayColor,
-        fontSize: 11,
-        fontWeight: FontWeight.w500,
-      ),
+      style: Theme.of(
+        context,
+      ).textTheme.bodySmall?.copyWith(color: tag.displayColor, fontSize: 11, fontWeight: FontWeight.w500),
     ),
   );
 

@@ -42,11 +42,7 @@ class QuizSession {
   /// When this quiz session was created
   final DateTime createdAt;
 
-  QuizSession({
-    required this.questions,
-    required this.userAnswers,
-    required this.createdAt,
-  });
+  QuizSession({required this.questions, required this.userAnswers, required this.createdAt});
 
   /// Calculate the score (number of correct answers)
   int get score {

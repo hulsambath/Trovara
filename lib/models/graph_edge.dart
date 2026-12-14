@@ -26,9 +26,5 @@ class GraphEdge {
   /// Bidirectional: target node
   final targetNode = ToOne<GraphNode>();
 
-  GraphEdge({
-    required this.edgeType,
-    this.strength = 1.0,
-    this.metadata,
-  });
+  GraphEdge({required this.edgeType, this.strength = 1.0, this.metadata});
 }

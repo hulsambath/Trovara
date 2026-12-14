@@ -123,11 +123,7 @@ class NoteImportFromJsonRunner {
     }
   }
 
-  Future<_ImportStats> _importFolders(
-    List<dynamic> folders, {
-    required String source,
-    required bool verbose,
-  }) async {
+  Future<_ImportStats> _importFolders(List<dynamic> folders, {required String source, required bool verbose}) async {
     int created = 0;
     int updated = 0;
     int errors = 0;
@@ -180,11 +176,7 @@ class NoteImportFromJsonRunner {
     return _ImportStats(created: created, updated: updated, errors: errors);
   }
 
-  Future<_ImportStats> _importNotes(
-    List<dynamic> notes, {
-    required String source,
-    required bool verbose,
-  }) async {
+  Future<_ImportStats> _importNotes(List<dynamic> notes, {required String source, required bool verbose}) async {
     int created = 0;
     int updated = 0;
     int skipped = 0;
@@ -225,9 +217,7 @@ class NoteImportFromJsonRunner {
               _logger.d('Import note updated (source=$source): syncId=$syncId title=${importNote.title}');
             }
           } else if (verbose) {
-            _logger.d(
-              'Import note skipped (local is newer, source=$source): syncId=$syncId title=${importNote.title}',
-            );
+            _logger.d('Import note skipped (local is newer, source=$source): syncId=$syncId title=${importNote.title}');
           }
           continue;
         }

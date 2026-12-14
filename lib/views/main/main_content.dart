@@ -99,10 +99,7 @@ class _MainContentState extends State<_MainContent> with SingleTickerProviderSta
   Widget _buildAndroid(BuildContext context) => Scaffold(
     body: Column(
       children: [
-        _UnlockProBanner(
-          isProUnlocked: widget.viewModel.isProUnlocked,
-          onTap: () => context.push('/pro/paywall'),
-        ),
+        _UnlockProBanner(isProUnlocked: widget.viewModel.isProUnlocked, onTap: () => context.push('/pro/paywall')),
         Expanded(
           child: Stack(
             children: [
@@ -148,10 +145,7 @@ class _MainContentState extends State<_MainContent> with SingleTickerProviderSta
       resizeToAvoidBottomInset: false,
       child: Column(
         children: [
-          _UnlockProBanner(
-            isProUnlocked: widget.viewModel.isProUnlocked,
-            onTap: () => context.push('/pro/paywall'),
-          ),
+          _UnlockProBanner(isProUnlocked: widget.viewModel.isProUnlocked, onTap: () => context.push('/pro/paywall')),
           Expanded(child: _buildIOSStack(isKeyboardVisible: isKeyboardVisible)),
         ],
       ),
@@ -159,37 +153,37 @@ class _MainContentState extends State<_MainContent> with SingleTickerProviderSta
   }
 
   Widget _buildIOSStack({required bool isKeyboardVisible}) => Stack(
-      children: [
-        AnimatedPositioned(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: isKeyboardVisible ? 0 : kToolbarHeight,
-            child: FadeTransition(
-              opacity: _iosTabFadeController,
-              child: PageView(controller: _pageController, onPageChanged: _onPageChanged, children: _pages),
-            ),
-          ),
-          const Positioned(bottom: 0, left: 0, right: 0, child: ConnectivityStatus()),
-          AnimatedPositioned(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            bottom: isKeyboardVisible ? -kToolbarHeight : 0,
-            left: 0,
-            right: 0,
-            child: CNTabBar(
-              currentIndex: _currentIndex,
-              onTap: _onTabTapped,
-              items: const [
-                CNTabBarItem(customIcon: LucideIcons.notebookPen, label: 'Notes'),
-                CNTabBarItem(customIcon: LucideIcons.messageCircle, label: 'Chat'),
-                CNTabBarItem(customIcon: LucideIcons.chartColumn, label: 'Insights'),
-                CNTabBarItem(customIcon: LucideIcons.settings, label: 'Settings'),
-              ],
-            ),
-          ),
-        ],
-      );
+    children: [
+      AnimatedPositioned(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: isKeyboardVisible ? 0 : kToolbarHeight,
+        child: FadeTransition(
+          opacity: _iosTabFadeController,
+          child: PageView(controller: _pageController, onPageChanged: _onPageChanged, children: _pages),
+        ),
+      ),
+      const Positioned(bottom: 0, left: 0, right: 0, child: ConnectivityStatus()),
+      AnimatedPositioned(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        bottom: isKeyboardVisible ? -kToolbarHeight : 0,
+        left: 0,
+        right: 0,
+        child: CNTabBar(
+          currentIndex: _currentIndex,
+          onTap: _onTabTapped,
+          items: const [
+            CNTabBarItem(customIcon: LucideIcons.notebookPen, label: 'Notes'),
+            CNTabBarItem(customIcon: LucideIcons.messageCircle, label: 'Chat'),
+            CNTabBarItem(customIcon: LucideIcons.chartColumn, label: 'Insights'),
+            CNTabBarItem(customIcon: LucideIcons.settings, label: 'Settings'),
+          ],
+        ),
+      ),
+    ],
+  );
 }

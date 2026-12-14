@@ -1,13 +1,7 @@
 import 'package:flutter/material.dart';
 
 class TrovaraCard extends StatelessWidget {
-  const TrovaraCard({
-    super.key,
-    required this.child,
-    this.padding,
-    this.onTap,
-    this.onLongPress,
-  });
+  const TrovaraCard({super.key, required this.child, this.padding, this.onTap, this.onLongPress});
 
   final Widget child;
   final EdgeInsetsGeometry? padding;
@@ -37,12 +31,7 @@ class TrovaraCard extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         borderRadius: _radius,
-        child: InkWell(
-          borderRadius: _radius,
-          onTap: onTap,
-          onLongPress: onLongPress,
-          child: paddedChild,
-        ),
+        child: InkWell(borderRadius: _radius, onTap: onTap, onLongPress: onLongPress, child: paddedChild),
       ),
     );
   }

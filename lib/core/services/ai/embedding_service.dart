@@ -24,7 +24,7 @@ class EmbeddingService {
   static const String defaultBaseUrl = 'https://openrouter.ai/api/v1';
   static const String defaultEmbeddingModel = 'openai/text-embedding-3-large';
   static const String defaultGeminiEmbeddingModel = 'gemini-embedding-001';
-final IEmbeddingRepository _embeddingRepository;
+  final IEmbeddingRepository _embeddingRepository;
   final EmbeddingProvider _provider;
   final String _apiKey;
   final String _modelName;

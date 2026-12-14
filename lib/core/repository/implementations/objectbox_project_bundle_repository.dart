@@ -5,26 +5,17 @@ import 'package:trovara/core/repository/interfaces/iproject_bundle_repository.da
 import 'package:trovara/models/project_bundle.dart';
 import 'package:trovara/objectbox.g.dart';
 
-class ObjectBoxProjectBundleRepository extends BaseRepository
-    implements IProjectBundleRepository {
+class ObjectBoxProjectBundleRepository extends BaseRepository implements IProjectBundleRepository {
   final ObjectBoxStoreManager storeManager;
 
   ObjectBoxProjectBundleRepository(this.storeManager);
 
   @override
-  Future<ProjectBundle> createProject({
-    required String name,
-    String? description,
-    List<int> noteIds = const [],
-  }) async {
+  Future<ProjectBundle> createProject({required String name, String? description, List<int> noteIds = const []}) async {
     final store = await storeManager.store;
     final box = store.box<ProjectBundle>();
 
-    final project = ProjectBundle(
-      name: name,
-      description: description,
-      noteIdsJson: jsonEncode(noteIds),
-    );
+    final project = ProjectBundle(name: name, description: description, noteIdsJson: jsonEncode(noteIds));
     box.put(project);
     notifyListeners();
     return project;
@@ -43,7 +34,8 @@ class ObjectBoxProjectBundleRepository extends BaseRepository
     final box = store.box<ProjectBundle>();
 
     if (sharedOnly) {
-      final query = box.query(ProjectBundle_.isShared.equals(true))
+      final query = box
+          .query(ProjectBundle_.isShared.equals(true))
           .order(ProjectBundle_.updatedAt, flags: Order.descending)
           .build();
       final results = query.find();

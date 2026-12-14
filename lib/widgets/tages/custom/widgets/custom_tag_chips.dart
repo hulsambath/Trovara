@@ -20,20 +20,25 @@ class _ExistingTagChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(color: tag.displayColor, shape: BoxShape.circle)),
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: tag.displayColor, shape: BoxShape.circle),
+          ),
           const SizedBox(width: 6),
           Text(
             tag.name,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tag.displayColor, fontWeight: FontWeight.w500),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: tag.displayColor, fontWeight: FontWeight.w500),
           ),
           if (tag.usageCount > 0) ...[
             const SizedBox(width: 4),
             Text(
               '(${tag.usageCount})',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: tag.displayColor.withValues(alpha: 0.7),
-                fontSize: 10,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: tag.displayColor.withValues(alpha: 0.7), fontSize: 10),
             ),
           ],
           const SizedBox(width: 4),

@@ -42,123 +42,123 @@ class _NoteCardState extends State<NoteCard> {
         spacing: 8,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      widget.note.title,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (widget.note.contentJson.isNotEmpty) ...[
-                    IconButton(
-                      icon: Icon(
-                        _isExpanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-                        color: colors.onSurfaceVariant,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          _isExpanded = !_isExpanded;
-                        });
-                      },
-                      tooltip: _isExpanded ? 'Collapse content' : 'Expand content',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                    ),
-                  ],
-                  IconButton(
-                    icon: Icon(
-                      widget.note.isFavorite ? Icons.favorite_rounded : LucideIcons.heart,
-                      size: 20,
-                      color: widget.note.isFavorite ? Colors.red : colors.onSurfaceVariant,
-                    ),
-                    onPressed: widget.onToggleFavorite,
-                    tooltip: widget.note.isFavorite ? 'Remove from favorites' : 'Add to favorites',
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                  ),
-                ],
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  widget.note.title,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
               if (widget.note.contentJson.isNotEmpty) ...[
-                AnimatedCrossFade(
-                  firstChild: Text(
-                    TextParserService.getPreviewText(widget.note.contentJson),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                IconButton(
+                  icon: Icon(
+                    _isExpanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                    color: colors.onSurfaceVariant,
                   ),
-                  secondChild: Text(
-                    TextParserService.parseQuillContent(widget.note.contentJson),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
-                  ),
-                  crossFadeState: _isExpanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
-                  duration: const Duration(milliseconds: 200),
+                  onPressed: () {
+                    setState(() {
+                      _isExpanded = !_isExpanded;
+                    });
+                  },
+                  tooltip: _isExpanded ? 'Collapse content' : 'Expand content',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                 ),
               ],
-              if (widget.note.moodTags.isNotEmpty ||
-                  widget.note.activityTags.isNotEmpty ||
-                  widget.note.timeTags.isNotEmpty ||
-                  widget.note.personalGrowthTags.isNotEmpty ||
-                  widget.note.customTagObjects.isNotEmpty) ...[
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        if (widget.note.moodTags.isNotEmpty) ...[
-                          CompactMoodChips(selectedMoodIds: widget.note.moodTags),
-                          if (widget.note.activityTags.isNotEmpty ||
-                              widget.note.timeTags.isNotEmpty ||
-                              widget.note.personalGrowthTags.isNotEmpty ||
-                              widget.note.customTagObjects.isNotEmpty)
-                            const SizedBox(width: 8),
-                        ],
-                        if (widget.note.activityTags.isNotEmpty) ...[
-                          CompactActivityChips(selectedActivityIds: widget.note.activityTags),
-                          if (widget.note.timeTags.isNotEmpty ||
-                              widget.note.personalGrowthTags.isNotEmpty ||
-                              widget.note.customTagObjects.isNotEmpty)
-                            const SizedBox(width: 8),
-                        ],
-                        if (widget.note.timeTags.isNotEmpty) ...[
-                          CompactTimeChips(selectedTimeIds: widget.note.timeTags),
-                          if (widget.note.personalGrowthTags.isNotEmpty || widget.note.customTagObjects.isNotEmpty)
-                            const SizedBox(width: 8),
-                        ],
-                        if (widget.note.personalGrowthTags.isNotEmpty) ...[
-                          CompactPersonalGrowthChips(selectedPersonalGrowthIds: widget.note.personalGrowthTags),
-                          if (widget.note.customTagObjects.isNotEmpty) const SizedBox(width: 8),
-                        ],
-                        if (widget.note.customTagObjects.isNotEmpty)
-                          CompactCustomTagsWidget(
-                            selectedTags: widget.note.customTagObjects.map((tag) => tag.name).toList(),
-                          ),
-                      ],
-                    ),
-                  ],
+              IconButton(
+                icon: Icon(
+                  widget.note.isFavorite ? Icons.favorite_rounded : LucideIcons.heart,
+                  size: 20,
+                  color: widget.note.isFavorite ? Colors.red : colors.onSurfaceVariant,
                 ),
-              ],
-              Row(
-                children: [
-                  Icon(LucideIcons.clock, size: 14, color: colors.onSurfaceVariant),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      widget.note.isDeleted && widget.note.deletedAt != null
-                          ? 'Deleted: ${_getTimeAgoString(widget.note.deletedAt!)}'
-                          : 'Created: ${_formatDate(widget.note.createdAt)} • Updated: ${_formatDate(widget.note.updatedAt)}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
+                onPressed: widget.onToggleFavorite,
+                tooltip: widget.note.isFavorite ? 'Remove from favorites' : 'Add to favorites',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               ),
             ],
           ),
-        );
+          if (widget.note.contentJson.isNotEmpty) ...[
+            AnimatedCrossFade(
+              firstChild: Text(
+                TextParserService.getPreviewText(widget.note.contentJson),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              secondChild: Text(
+                TextParserService.parseQuillContent(widget.note.contentJson),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+              ),
+              crossFadeState: _isExpanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
+              duration: const Duration(milliseconds: 200),
+            ),
+          ],
+          if (widget.note.moodTags.isNotEmpty ||
+              widget.note.activityTags.isNotEmpty ||
+              widget.note.timeTags.isNotEmpty ||
+              widget.note.personalGrowthTags.isNotEmpty ||
+              widget.note.customTagObjects.isNotEmpty) ...[
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    if (widget.note.moodTags.isNotEmpty) ...[
+                      CompactMoodChips(selectedMoodIds: widget.note.moodTags),
+                      if (widget.note.activityTags.isNotEmpty ||
+                          widget.note.timeTags.isNotEmpty ||
+                          widget.note.personalGrowthTags.isNotEmpty ||
+                          widget.note.customTagObjects.isNotEmpty)
+                        const SizedBox(width: 8),
+                    ],
+                    if (widget.note.activityTags.isNotEmpty) ...[
+                      CompactActivityChips(selectedActivityIds: widget.note.activityTags),
+                      if (widget.note.timeTags.isNotEmpty ||
+                          widget.note.personalGrowthTags.isNotEmpty ||
+                          widget.note.customTagObjects.isNotEmpty)
+                        const SizedBox(width: 8),
+                    ],
+                    if (widget.note.timeTags.isNotEmpty) ...[
+                      CompactTimeChips(selectedTimeIds: widget.note.timeTags),
+                      if (widget.note.personalGrowthTags.isNotEmpty || widget.note.customTagObjects.isNotEmpty)
+                        const SizedBox(width: 8),
+                    ],
+                    if (widget.note.personalGrowthTags.isNotEmpty) ...[
+                      CompactPersonalGrowthChips(selectedPersonalGrowthIds: widget.note.personalGrowthTags),
+                      if (widget.note.customTagObjects.isNotEmpty) const SizedBox(width: 8),
+                    ],
+                    if (widget.note.customTagObjects.isNotEmpty)
+                      CompactCustomTagsWidget(
+                        selectedTags: widget.note.customTagObjects.map((tag) => tag.name).toList(),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+          Row(
+            children: [
+              Icon(LucideIcons.clock, size: 14, color: colors.onSurfaceVariant),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  widget.note.isDeleted && widget.note.deletedAt != null
+                      ? 'Deleted: ${_getTimeAgoString(widget.note.deletedAt!)}'
+                      : 'Created: ${_formatDate(widget.note.createdAt)} • Updated: ${_formatDate(widget.note.updatedAt)}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   String _formatDate(DateTime date) => '${date.day}/${date.month}/${date.year}';

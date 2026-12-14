@@ -3,11 +3,9 @@ import 'package:trovara/core/services/billing/i_billing_service.dart';
 import 'package:trovara/core/services/pro/pro_access_service.dart';
 
 class PaywallViewModel extends BaseViewModel {
-  PaywallViewModel({
-    required IBillingService billing,
-    required ProAccessService proAccess,
-  })  : _billing = billing,
-        _proAccess = proAccess;
+  PaywallViewModel({required IBillingService billing, required ProAccessService proAccess})
+    : _billing = billing,
+      _proAccess = proAccess;
 
   static const _productId = 'trovara_pro';
 

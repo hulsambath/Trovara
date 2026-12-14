@@ -2,11 +2,7 @@ import 'package:trovara/core/services/ai/chat_tier.dart';
 
 /// Retrieval-depth preset for a chat tier. Higher = better recall, more cost.
 class RetrievalDepth {
-  const RetrievalDepth({
-    required this.fusionPoolSizePerQuery,
-    required this.topKChunks,
-    required this.expansionCount,
-  });
+  const RetrievalDepth({required this.fusionPoolSizePerQuery, required this.topKChunks, required this.expansionCount});
 
   /// Candidates each (expanded) query contributes before RRF fusion.
   final int fusionPoolSizePerQuery;

@@ -20,10 +20,7 @@ class AndroidPlayBillingService implements IBillingService {
   @override
   Future<BillingResult> launchPurchaseFlow(String productId) async {
     try {
-      final code = await _channel.invokeMethod<String>(
-        'launchPurchaseFlow',
-        {'productId': productId},
-      );
+      final code = await _channel.invokeMethod<String>('launchPurchaseFlow', {'productId': productId});
       return _mapResult(code);
     } on PlatformException catch (e) {
       return BillingError(e.message ?? 'Unknown billing error');

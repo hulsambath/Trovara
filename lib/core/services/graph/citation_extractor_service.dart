@@ -5,11 +5,7 @@ class ExtractedCitation {
   final bool isInternal; // true if internal note, false if external URL
   final String? title;
 
-  ExtractedCitation({
-    required this.source,
-    required this.isInternal,
-    this.title,
-  });
+  ExtractedCitation({required this.source, required this.isInternal, this.title});
 }
 
 class CitationExtractorService {
@@ -34,11 +30,13 @@ class CitationExtractorService {
 
       final isInternal = !source.startsWith('http');
 
-      citations.add(ExtractedCitation(
-        source: source,
-        isInternal: isInternal,
-        title: isInternal ? source : _extractTitleFromUrl(source),
-      ));
+      citations.add(
+        ExtractedCitation(
+          source: source,
+          isInternal: isInternal,
+          title: isInternal ? source : _extractTitleFromUrl(source),
+        ),
+      );
     }
 
     _logger.i('Extracted ${citations.length} citations from note');

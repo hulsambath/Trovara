@@ -7,8 +7,7 @@ class StubBillingService implements IBillingService {
   Future<bool> isAvailable() async => false;
 
   @override
-  Future<BillingResult> launchPurchaseFlow(String productId) async =>
-      const BillingUnavailable();
+  Future<BillingResult> launchPurchaseFlow(String productId) async => const BillingUnavailable();
 
   @override
   Future<BillingResult> restorePurchases() async => const BillingUnavailable();

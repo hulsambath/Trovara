@@ -60,17 +60,30 @@ class _CustomTagsWidgetState extends State<CustomTagsWidget> {
 
   void _addStringTag(String trimmed) {
     final tags = widget.selectedTags!;
-    if (tags.contains(trimmed)) { _showDuplicateSnackBar(); return; }
-    if (tags.length >= widget.maxTags) { _showMaxTagsSnackBar(); return; }
+    if (tags.contains(trimmed)) {
+      _showDuplicateSnackBar();
+      return;
+    }
+    if (tags.length >= widget.maxTags) {
+      _showMaxTagsSnackBar();
+      return;
+    }
     widget.onTagsChanged!(List<String>.from(tags)..add(trimmed));
     _textController.clear();
   }
 
   void _addCustomTag(String trimmed) {
     final tags = widget.selectedCustomTags!;
-    if (tags.any((t) => t.name.toLowerCase() == trimmed.toLowerCase())) { _showDuplicateSnackBar(); return; }
-    if (tags.length >= widget.maxTags) { _showMaxTagsSnackBar(); return; }
-    final tag = widget.availableTags?.firstWhere(
+    if (tags.any((t) => t.name.toLowerCase() == trimmed.toLowerCase())) {
+      _showDuplicateSnackBar();
+      return;
+    }
+    if (tags.length >= widget.maxTags) {
+      _showMaxTagsSnackBar();
+      return;
+    }
+    final tag =
+        widget.availableTags?.firstWhere(
           (t) => t.name.toLowerCase() == trimmed.toLowerCase(),
           orElse: () => CustomTag.create(trimmed),
         ) ??
@@ -91,19 +104,30 @@ class _CustomTagsWidgetState extends State<CustomTagsWidget> {
   void _selectSuggestion(CustomTag tag) {
     if (!_isCustomTagMode) return;
     final tags = widget.selectedCustomTags!;
-    if (tags.any((t) => t.id == tag.id)) { _showDuplicateSnackBar(); return; }
-    if (tags.length >= widget.maxTags) { _showMaxTagsSnackBar(); return; }
+    if (tags.any((t) => t.id == tag.id)) {
+      _showDuplicateSnackBar();
+      return;
+    }
+    if (tags.length >= widget.maxTags) {
+      _showMaxTagsSnackBar();
+      return;
+    }
     widget.onCustomTagsChanged!(List<CustomTag>.from(tags)..add(tag));
     _textController.clear();
     _hideSuggestions();
   }
 
   void _updateSuggestions(String query) {
-    if (!_isCustomTagMode || query.isEmpty) { _hideSuggestions(); return; }
+    if (!_isCustomTagMode || query.isEmpty) {
+      _hideSuggestions();
+      return;
+    }
     final filtered = (widget.availableTags ?? [])
-        .where((t) =>
-            t.name.toLowerCase().contains(query.toLowerCase()) &&
-            !widget.selectedCustomTags!.any((s) => s.id == t.id))
+        .where(
+          (t) =>
+              t.name.toLowerCase().contains(query.toLowerCase()) &&
+              !widget.selectedCustomTags!.any((s) => s.id == t.id),
+        )
         .take(5)
         .toList();
     setState(() {
@@ -112,16 +136,27 @@ class _CustomTagsWidgetState extends State<CustomTagsWidget> {
     });
   }
 
-  void _hideSuggestions() => setState(() { _showSuggestions = false; _suggestions.clear(); });
+  void _hideSuggestions() => setState(() {
+    _showSuggestions = false;
+    _suggestions.clear();
+  });
 
   void _showDuplicateSnackBar() => ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(content: Text('Tag already exists'), duration: Duration(seconds: 2),
-      behavior: SnackBarBehavior.floating, margin: EdgeInsets.all(16)),
+    const SnackBar(
+      content: Text('Tag already exists'),
+      duration: Duration(seconds: 2),
+      behavior: SnackBarBehavior.floating,
+      margin: EdgeInsets.all(16),
+    ),
   );
 
   void _showMaxTagsSnackBar() => ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text('Maximum ${widget.maxTags} tags allowed'), duration: const Duration(seconds: 2),
-      behavior: SnackBarBehavior.floating, margin: const EdgeInsets.all(16)),
+    SnackBar(
+      content: Text('Maximum ${widget.maxTags} tags allowed'),
+      duration: const Duration(seconds: 2),
+      behavior: SnackBarBehavior.floating,
+      margin: const EdgeInsets.all(16),
+    ),
   );
 
   bool get _hasSelectedTags =>
@@ -168,14 +203,14 @@ class _CustomTagsWidgetState extends State<CustomTagsWidget> {
         onTapUpOutside: (event) => _focusNode.unfocus(),
         onSubmitted: _addTag,
         onChanged: _updateSuggestions,
-        onTap: () { if (_textController.text.isNotEmpty) _updateSuggestions(_textController.text); },
+        onTap: () {
+          if (_textController.text.isNotEmpty) _updateSuggestions(_textController.text);
+        },
         textInputAction: TextInputAction.done,
         maxLength: 50,
         buildCounter: (context, {required currentLength, maxLength, required isFocused}) => Text(
           '$currentLength/$maxLength',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       ),
       if (_isCustomTagMode && _showSuggestions && _suggestions.isNotEmpty) ...[
@@ -193,16 +228,19 @@ class _CustomTagsWidgetState extends State<CustomTagsWidget> {
     ),
     child: Column(
       children: _suggestions
-          .map((tag) => ListTile(
-                leading: Container(
-                  width: 12, height: 12,
-                  decoration: BoxDecoration(color: tag.displayColor, shape: BoxShape.circle),
-                ),
-                title: Text(tag.name),
-                subtitle: tag.usageCount > 0 ? Text('Used ${tag.usageCount} times') : null,
-                onTap: () => _selectSuggestion(tag),
-                dense: true,
-              ))
+          .map(
+            (tag) => ListTile(
+              leading: Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(color: tag.displayColor, shape: BoxShape.circle),
+              ),
+              title: Text(tag.name),
+              subtitle: tag.usageCount > 0 ? Text('Used ${tag.usageCount} times') : null,
+              onTap: () => _selectSuggestion(tag),
+              dense: true,
+            ),
+          )
           .toList(),
     ),
   );

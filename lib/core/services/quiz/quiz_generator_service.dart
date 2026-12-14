@@ -14,10 +14,7 @@ class QuizGeneratorService {
 
   static final _logger = Logger();
 
-  QuizGeneratorService({
-    required this.ragService,
-    required this.llmClient,
-  });
+  QuizGeneratorService({required this.ragService, required this.llmClient});
 
   /// Generate quiz questions from selected notes
   ///
@@ -28,10 +25,7 @@ class QuizGeneratorService {
   /// 1. Use RAG to retrieve context from selected notes
   /// 2. Prompt LLM to generate multiple-choice questions
   /// 3. Parse structured JSON response into QuizQuestion objects
-  Future<List<QuizQuestion>> generateQuiz({
-    required List<int> noteIds,
-    required int questionCount,
-  }) async {
+  Future<List<QuizQuestion>> generateQuiz({required List<int> noteIds, required int questionCount}) async {
     _logger.i('Generating $questionCount quiz questions from ${noteIds.length} notes');
 
     try {
@@ -62,7 +56,8 @@ class QuizGeneratorService {
   }
 
   /// Build the prompt for the LLM to generate quiz questions
-  String _buildQuizPrompt(String context, int count) => '''You are an expert test designer. Generate exactly $count multiple-choice quiz questions based on this text:
+  String _buildQuizPrompt(String context, int count) =>
+      '''You are an expert test designer. Generate exactly $count multiple-choice quiz questions based on this text:
 
 <context>
 $context
