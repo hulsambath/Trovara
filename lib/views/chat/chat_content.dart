@@ -107,10 +107,10 @@ class _ChatContentState extends State<_ChatContent> {
       ),
     ],
     bottom: PreferredSize(
-      preferredSize: const Size.fromHeight(32),
+      preferredSize: const Size.fromHeight(36),
       child: Padding(
         padding: const EdgeInsets.only(bottom: 6),
-        child: _ChatTierBadge(tier: viewModel.chatTier),
+        child: _ChatTierBadge(engine: viewModel.chatEngine),
       ),
     ),
   );

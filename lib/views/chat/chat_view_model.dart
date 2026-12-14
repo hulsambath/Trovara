@@ -36,6 +36,9 @@ class ChatViewModel extends BaseViewModel {
   /// Active chat quality tier (drives the tier badge + upgrade nudge).
   ChatTier get chatTier => _tierResolver.resolveTier();
 
+  /// Active generation engine (drives the compact status pill in the chat app bar).
+  ChatEngine get chatEngine => _tierResolver.resolveEngine();
+
   ChatViewModel({
     RagService? ragService,
     ChatService? chatService,

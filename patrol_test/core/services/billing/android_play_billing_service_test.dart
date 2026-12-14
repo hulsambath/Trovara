@@ -128,4 +128,20 @@ void main() {
     final result = await service.restorePurchases();
     expect(result, isA<BillingSuccess>());
   });
+
+  patrolTest('degrades safely on MissingPluginException', ($) async {
+    const channel = MethodChannel('trovara/billing');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      throw MissingPluginException('No implementation found for method ${call.method}');
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(channel, null);
+    });
+
+    final service = AndroidPlayBillingService();
+    expect(await service.isAvailable(), isFalse);
+    expect(await service.launchPurchaseFlow('trovara_pro'), isA<BillingUnavailable>());
+    expect(await service.restorePurchases(), isA<BillingUnavailable>());
+  });
 }

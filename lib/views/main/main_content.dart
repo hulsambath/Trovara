@@ -97,17 +97,10 @@ class _MainContentState extends State<_MainContent> with SingleTickerProviderSta
   }
 
   Widget _buildAndroid(BuildContext context) => Scaffold(
-    body: Column(
+    body: Stack(
       children: [
-        _UnlockProBanner(isProUnlocked: widget.viewModel.isProUnlocked, onTap: () => context.push('/pro/paywall')),
-        Expanded(
-          child: Stack(
-            children: [
-              PageView(controller: _pageController, onPageChanged: _onPageChanged, children: _pages),
-              const Positioned(bottom: 0, left: 0, right: 0, child: ConnectivityStatus()),
-            ],
-          ),
-        ),
+        PageView(controller: _pageController, onPageChanged: _onPageChanged, children: _pages),
+        const Positioned(bottom: 0, left: 0, right: 0, child: ConnectivityStatus()),
       ],
     ),
     bottomNavigationBar: BottomNavigationBar(
@@ -143,12 +136,7 @@ class _MainContentState extends State<_MainContent> with SingleTickerProviderSta
 
     return CupertinoPageScaffold(
       resizeToAvoidBottomInset: false,
-      child: Column(
-        children: [
-          _UnlockProBanner(isProUnlocked: widget.viewModel.isProUnlocked, onTap: () => context.push('/pro/paywall')),
-          Expanded(child: _buildIOSStack(isKeyboardVisible: isKeyboardVisible)),
-        ],
-      ),
+      child: _buildIOSStack(isKeyboardVisible: isKeyboardVisible),
     );
   }
 

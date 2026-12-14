@@ -1,33 +1,58 @@
 part of '../chat_view.dart';
 
-/// Maps a [ChatTier] to its badge label translation key.
-String badgeKeyForTier(ChatTier tier) => tier == ChatTier.pro ? 'chat.tier.pro_badge' : 'chat.tier.free_badge';
+/// Maps a [ChatEngine] to its compact status pill translation key.
+String badgeKeyForEngine(ChatEngine engine) => switch (engine) {
+  ChatEngine.onDevice => 'chat.tier.free_badge',
+  ChatEngine.byokCloud => 'chat.tier.byok_badge',
+  ChatEngine.premiumCloud => 'chat.tier.pro_badge',
+};
 
-/// Small chip shown in the chat app bar advertising the active tier, plus a
-/// free-tier "Upgrade" action routing to the paywall.
+/// Compact (28–30px) tappable status pill shown in the chat app bar for the
+/// active [ChatEngine], opening the Pro paywall / tier info on tap.
 class _ChatTierBadge extends StatelessWidget {
-  const _ChatTierBadge({required this.tier});
+  const _ChatTierBadge({required this.engine});
 
-  final ChatTier tier;
+  final ChatEngine engine;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(tier == ChatTier.pro ? LucideIcons.sparkles : LucideIcons.cpu, size: 14, color: theme.colorScheme.primary),
-        const SizedBox(width: 4),
-        Text(tr(badgeKeyForTier(tier)), style: theme.textTheme.labelSmall),
-        if (tier == ChatTier.free) ...[
-          const SizedBox(width: 8),
-          TextButton(
-            key: const ValueKey('chat-upgrade-cta'),
-            onPressed: () => context.push('/pro/paywall'),
-            child: Text(tr('chat.tier.upgrade_cta')),
+    final colors = theme.colorScheme;
+    final isPro = engine == ChatEngine.premiumCloud;
+    final background = isPro ? colors.primaryContainer : colors.surfaceContainerHighest;
+    final foreground = isPro ? colors.onPrimaryContainer : colors.onSurfaceVariant;
+    final icon = switch (engine) {
+      ChatEngine.onDevice => LucideIcons.cpu,
+      ChatEngine.byokCloud => LucideIcons.keyRound,
+      ChatEngine.premiumCloud => LucideIcons.sparkles,
+    };
+
+    return Material(
+      color: background,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        key: const ValueKey('chat-tier-pill'),
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => context.push('/pro/paywall'),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 28, maxHeight: 30),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 13, color: foreground),
+                const SizedBox(width: 5),
+                Text(
+                  tr(badgeKeyForEngine(engine)),
+                  style: theme.textTheme.labelSmall?.copyWith(color: foreground, fontWeight: FontWeight.w600),
+                ),
+                if (!isPro) ...[const SizedBox(width: 4), Icon(LucideIcons.chevronRight, size: 12, color: foreground)],
+              ],
+            ),
           ),
-        ],
-      ],
+        ),
+      ),
     );
   }
 }

@@ -161,6 +161,10 @@ flutter {
     source = "../.."
 }
 
+dependencies {
+    implementation("com.android.billingclient:billing-ktx:7.1.1")
+}
+
 // Fail fast if `prod` release is built without prod credentials (avoids silently using staging key).
 gradle.taskGraph.whenReady {
     if (prodSigning.isComplete) return@whenReady
