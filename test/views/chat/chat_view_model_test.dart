@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logger/logger.dart';
 import 'package:trovara/core/repository/interfaces/chat_message_repository.dart';
 import 'package:trovara/core/repository/interfaces/chat_thread_repository.dart';
 import 'package:trovara/core/repository/interfaces/embedding_repository.dart';
@@ -177,14 +178,17 @@ class _StubChatThreadRepo implements IChatThreadRepository {
   @override
   ChatThread? getThreadById(int id) => _threads.where((t) => t.id == id).firstOrNull;
   @override
-  List<ChatThread> getThreadsByNote(int noteId) => _threads.where((t) => t.noteId == noteId && !t.isDeleted).toList();
+  List<ChatThread> getThreadsByNote(int noteId, {String? userId}) =>
+      _threads.where((t) => t.noteId == noteId && !t.isDeleted && t.userId == userId).toList();
   @override
-  List<ChatThread> getGlobalThreads() => _threads.where((t) => t.type == 'global' && !t.isDeleted).toList();
+  List<ChatThread> getGlobalThreads({String? userId}) =>
+      _threads.where((t) => t.type == 'global' && !t.isDeleted && t.userId == userId).toList();
   @override
-  List<ChatThread> getAllThreads() => _threads.where((t) => !t.isDeleted).toList();
+  List<ChatThread> getAllThreads({String? userId}) =>
+      _threads.where((t) => !t.isDeleted && t.userId == userId).toList();
   @override
-  Future<ChatThread> createThread({required String type, int? noteId, String? title}) async {
-    final thread = ChatThread(id: _nextId++, type: type, noteId: noteId, title: title);
+  Future<ChatThread> createThread({required String type, int? noteId, String? title, String? userId}) async {
+    final thread = ChatThread(id: _nextId++, type: type, noteId: noteId, title: title, userId: userId);
     _threads.add(thread);
     return thread;
   }
@@ -589,5 +593,61 @@ void main() {
     test('messages list is unmodifiable', () {
       expect(() => vm.messages.add(ChatMessage(id: '1', content: '', isUser: true)), throwsUnsupportedError);
     });
+
+    test('sendMessage does not log raw user query or full note content', () async {
+      final logs = <String>[];
+      final testLogger = Logger(
+        printer: SimplePrinter(printTime: false, colors: false),
+        output: _RecordingLogOutput(logs),
+        level: Level.all,
+      );
+      final secretQuery = 'SUPER_SECRET_USER_QUERY_12345';
+      final secretNoteBody = 'CONFIDENTIAL_NOTE_BODY_67890';
+      final rag = _FakeRagService(
+        onQueryStream: (_) => Stream.value('Answer'),
+        onGetSourceNotes: (_) async => [
+          Note(id: 42, title: 'Secret Title', contentJson: '{"ops":[{"insert":"$secretNoteBody\\n"}]}'),
+        ],
+      );
+      final loggedVm = ChatViewModel(
+        ragService: rag,
+        chatService: chatService,
+        chatSourceService: chatSourceService,
+        currentUserIdProvider: () => 'user-a',
+        logger: testLogger,
+      );
+
+      await loggedVm.sendMessage(secretQuery);
+
+      final joinedLogs = logs.join('\n');
+      expect(joinedLogs, isNot(contains(secretQuery)));
+      expect(joinedLogs, isNot(contains(secretNoteBody)));
+      expect(joinedLogs, isNot(contains('Secret Title')));
+      expect(joinedLogs, contains('length=${secretQuery.length}'));
+      expect(joinedLogs, contains('id=42'));
+    });
+
+    test('loadThread blocks loading a thread owned by another account', () async {
+      final foreignThread = ChatThread(id: 99, type: 'global', title: 'Secret', userId: 'user-b');
+      final scopedVm = ChatViewModel(
+        ragService: fakeRag,
+        chatService: chatService,
+        chatSourceService: chatSourceService,
+        currentUserIdProvider: () => 'user-a',
+      );
+
+      await scopedVm.loadThread(foreignThread);
+      expect(scopedVm.currentThread, isNull);
+    });
   });
+}
+
+class _RecordingLogOutput extends LogOutput {
+  _RecordingLogOutput(this._logs);
+  final List<String> _logs;
+
+  @override
+  void output(OutputEvent event) {
+    _logs.addAll(event.lines);
+  }
 }

@@ -327,7 +327,7 @@
     },
     {
       "id": "7:4384572733254933868",
-      "lastPropertyId": "8:3116776367526658646",
+      "lastPropertyId": "9:5442665111870593373",
       "name": "ChatThread",
       "properties": [
         {
@@ -370,6 +370,11 @@
           "id": "8:3116776367526658646",
           "name": "deletedAt",
           "type": 10
+        },
+        {
+          "id": "9:5442665111870593373",
+          "name": "userId",
+          "type": 9
         }
       ],
       "relations": []

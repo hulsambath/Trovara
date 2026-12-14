@@ -62,9 +62,8 @@ class NotesViewModel extends BaseViewModel {
   void _loadNotes() {
     if (_isDisposed) return;
 
-    // When signed out, show all local notes; when signed in, scope by user.
-    final userId = _currentUserId;
-    _notes = userId == null ? _noteService.notes : _noteService.notesForUser(userId);
+    // Scope by current user (or anonymous-only when signed out).
+    _notes = _noteService.notesForUser(_currentUserId);
     _notes.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     _isLoading = false;
     notifyListeners();

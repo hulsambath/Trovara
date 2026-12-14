@@ -16,7 +16,7 @@ abstract class INoteRepository {
   List<Note> getActiveNotes();
 
   /// Get **active** notes that belong to [userId].
-  /// Also includes anonymous notes (userId == null).
+  /// When [userId] is null, returns only anonymous notes (`userId == null`).
   List<Note> getActiveNotesForUser(String? userId);
 
   /// Get all notes **including** deleted ones.
@@ -35,25 +35,25 @@ abstract class INoteRepository {
   /// Search **active** notes by query.
   List<Note> searchNotes(String query);
 
-  /// Search **active** notes by query, scoped to [userId] (includes anonymous).
+  /// Search **active** notes by query, strictly scoped to [userId] (or anonymous when null).
   List<Note> searchNotesForUser(String? userId, String query);
 
   /// Get **active** notes in a specific folder.
   List<Note> getNotesByFolder(String folderId);
 
-  /// Get **active** notes in a specific folder, scoped to [userId] (includes anonymous).
+  /// Get **active** notes in a specific folder, strictly scoped to [userId] (or anonymous when null).
   List<Note> getNotesByFolderForUser(String? userId, String folderId);
 
   /// Get **active** favorite notes.
   List<Note> getFavoriteNotes();
 
-  /// Get **active** favorite notes, scoped to [userId] (includes anonymous).
+  /// Get **active** favorite notes, strictly scoped to [userId] (or anonymous when null).
   List<Note> getFavoriteNotesForUser(String? userId);
 
   /// Get **active** archived notes.
   List<Note> getArchivedNotes();
 
-  /// Get **active** archived notes, scoped to [userId] (includes anonymous).
+  /// Get **active** archived notes, strictly scoped to [userId] (or anonymous when null).
   List<Note> getArchivedNotesForUser(String? userId);
 
   /// Get **active** notes by tag.
@@ -67,7 +67,7 @@ abstract class INoteRepository {
   /// Get all soft-deleted notes (the "Recently Deleted" / trash bin).
   List<Note> getDeletedNotes();
 
-  /// Get soft-deleted notes for [userId] (includes anonymous).
+  /// Get soft-deleted notes strictly scoped to [userId] (or anonymous when null).
   List<Note> getDeletedNotesForUser(String? userId);
 
   // ───────────────────── Mutations ─────────────────────

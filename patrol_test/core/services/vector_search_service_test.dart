@@ -240,5 +240,49 @@ void main() {
         expect(stats.embeddingDimension, 3);
       });
     });
+
+    group('userId / allowedNoteIds isolation', () {
+      patrolTest('search excludes embeddings outside allowedNoteIds', ($) async {
+        mockRepository.addTestEmbedding(noteId: 1, vector: [1.0, 0.0, 0.0]);
+        mockRepository.addTestEmbedding(noteId: 2, vector: [0.95, 0.05, 0.0]);
+
+        final results = service.search([1.0, 0.0, 0.0], allowedNoteIds: {2}, minScore: 0.0);
+
+        expect(results, hasLength(1));
+        expect(results.first.embedding.noteId, 2);
+      });
+
+      patrolTest('search returns empty when allowedNoteIds is empty', ($) async {
+        mockRepository.addTestEmbedding(noteId: 1, vector: [1.0, 0.0, 0.0]);
+
+        final results = service.search([1.0, 0.0, 0.0], allowedNoteIds: {}, minScore: 0.0);
+
+        expect(results, isEmpty);
+      });
+
+      patrolTest('allowedNoteIdsProvider scopes search and getStats dynamically', ($) async {
+        var allowed = <int>{1};
+        final scopedService = VectorSearchService(
+          repository: mockRepository,
+          allowedNoteIdsProvider: () => allowed,
+        );
+
+        mockRepository.addTestEmbedding(noteId: 1, vector: [1.0, 0.0, 0.0]);
+        mockRepository.addTestEmbedding(noteId: 2, vector: [1.0, 0.0, 0.0]);
+
+        final user1Results = scopedService.search([1.0, 0.0, 0.0], minScore: 0.0);
+        expect(user1Results.map((r) => r.embedding.noteId), equals([1]));
+        expect(scopedService.getStats().uniqueNotes, 1);
+
+        allowed = <int>{2};
+        final user2Results = scopedService.search([1.0, 0.0, 0.0], minScore: 0.0);
+        expect(user2Results.map((r) => r.embedding.noteId), equals([2]));
+        expect(scopedService.getStats().uniqueNotes, 1);
+
+        allowed = <int>{};
+        expect(scopedService.search([1.0, 0.0, 0.0], minScore: 0.0), isEmpty);
+        expect(scopedService.getStats().totalChunks, 0);
+      });
+    });
   });
 }

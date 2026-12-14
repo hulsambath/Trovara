@@ -49,9 +49,8 @@ class TrashViewModel extends BaseViewModel {
   void _loadDeletedNotes() {
     if (_isDisposed) return;
 
-    // When signed out, show all deleted notes; when signed in, scope by user.
-    final userId = _currentUserId;
-    _deletedNotes = (userId == null ? _noteService.deletedNotes : _noteService.deletedNotesForUser(userId))
+    // Scope by current user (or anonymous-only when signed out).
+    _deletedNotes = _noteService.deletedNotesForUser(_currentUserId)
       ..sort((a, b) {
         final aDate = a.deletedAt ?? a.updatedAt;
         final bDate = b.deletedAt ?? b.updatedAt;

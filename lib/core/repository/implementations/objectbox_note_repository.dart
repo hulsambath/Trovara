@@ -36,7 +36,6 @@ class ObjectBoxNoteRepository extends BaseRepository implements INoteRepository 
 
   @override
   List<Note> getActiveNotesForUser(String? userId) {
-    if (userId == null) return getActiveNotes();
     final condition = Note_.isDeleted.equals(false) & _userOwnershipCondition(userId);
     return _noteBox.query(condition).build().find();
   }
@@ -68,7 +67,6 @@ class ObjectBoxNoteRepository extends BaseRepository implements INoteRepository 
 
   @override
   List<Note> getNotesByFolderForUser(String? userId, String folderId) {
-    if (userId == null) return getNotesByFolder(folderId);
     final condition = Note_.folderId.equals(folderId) & Note_.isDeleted.equals(false) & _userOwnershipCondition(userId);
     return _noteBox.query(condition).build().find();
   }
@@ -79,7 +77,6 @@ class ObjectBoxNoteRepository extends BaseRepository implements INoteRepository 
 
   @override
   List<Note> getFavoriteNotesForUser(String? userId) {
-    if (userId == null) return getFavoriteNotes();
     final condition = Note_.isFavorite.equals(true) & Note_.isDeleted.equals(false) & _userOwnershipCondition(userId);
     return _noteBox.query(condition).build().find();
   }
@@ -90,7 +87,6 @@ class ObjectBoxNoteRepository extends BaseRepository implements INoteRepository 
 
   @override
   List<Note> getArchivedNotesForUser(String? userId) {
-    if (userId == null) return getArchivedNotes();
     final condition = Note_.isArchived.equals(true) & Note_.isDeleted.equals(false) & _userOwnershipCondition(userId);
     return _noteBox.query(condition).build().find();
   }
@@ -108,17 +104,16 @@ class ObjectBoxNoteRepository extends BaseRepository implements INoteRepository 
 
   @override
   List<Note> getDeletedNotesForUser(String? userId) {
-    if (userId == null) return getDeletedNotes();
     final condition = Note_.isDeleted.equals(true) & _userOwnershipCondition(userId);
     return _noteBox.query(condition).build().find();
   }
 
   // ───────────────────── Private helpers ─────────────────────
 
-  /// Builds an ObjectBox condition that matches notes owned by [userId] or
-  /// anonymous notes (userId is null). Only called when [userId] is non-null;
-  /// callers bypass the filter and use unscoped queries when userId is null.
-  Condition<Note> _userOwnershipCondition(String userId) => Note_.userId.equals(userId) | Note_.userId.isNull();
+  /// Builds an ObjectBox condition strictly matching notes owned by [userId],
+  /// or anonymous notes (`userId IS NULL`) when [userId] is null.
+  Condition<Note> _userOwnershipCondition(String? userId) =>
+      userId == null ? Note_.userId.isNull() : Note_.userId.equals(userId);
 
   List<Note> _filterBySearchQuery(List<Note> notes, String query) {
     final lowercaseQuery = query.toLowerCase();

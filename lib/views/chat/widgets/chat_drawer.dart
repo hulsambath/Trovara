@@ -21,7 +21,8 @@ class _ChatDrawer extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final chatService = ServiceLocator().chatService;
-    final threads = chatService.getGlobalThreads();
+    final currentUserId = ServiceLocator().googleDriveService.currentUser?.id;
+    final threads = chatService.getGlobalThreads(userId: currentUserId);
 
     return Drawer(
       backgroundColor: colors.surface,

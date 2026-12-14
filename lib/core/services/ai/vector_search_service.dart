@@ -39,8 +39,11 @@ class ScoredEmbedding {
 /// - External vector DB (Pinecone, Qdrant) for cloud-scale
 class VectorSearchService {
   final IEmbeddingRepository _repository;
+  final Set<int>? Function()? _allowedNoteIdsProvider;
 
-  VectorSearchService({required IEmbeddingRepository repository}) : _repository = repository;
+  VectorSearchService({required IEmbeddingRepository repository, Set<int>? Function()? allowedNoteIdsProvider})
+    : _repository = repository,
+      _allowedNoteIdsProvider = allowedNoteIdsProvider;
 
   // ═══════════════════════════════════════════════════════════════════════════
   //  Public API
@@ -63,13 +66,22 @@ class VectorSearchService {
   ///   print('Note ${result.embedding.noteId}: ${result.score}');
   /// }
   /// ```
-  List<ScoredEmbedding> search(List<double> queryEmbedding, {int topK = 5, double minScore = 0.3}) {
+  List<ScoredEmbedding> search(
+    List<double> queryEmbedding, {
+    int topK = 5,
+    double minScore = 0.3,
+    Set<int>? allowedNoteIds,
+  }) {
+    final effectiveAllowed = allowedNoteIds ?? _allowedNoteIdsProvider?.call();
+    if (effectiveAllowed != null && effectiveAllowed.isEmpty) return [];
+
     final allEmbeddings = _repository.getAllEmbeddings();
     if (allEmbeddings.isEmpty) return [];
 
     final scored = <ScoredEmbedding>[];
 
     for (final emb in allEmbeddings) {
+      if (effectiveAllowed != null && !effectiveAllowed.contains(emb.noteId)) continue;
       final score = _cosineSimilarity(queryEmbedding, emb.embedding);
       if (score >= minScore) {
         scored.add(ScoredEmbedding(embedding: emb, score: score));
@@ -90,13 +102,18 @@ class VectorSearchService {
     required Set<int> excludeNoteIds,
     int topK = 5,
     double minScore = 0.3,
+    Set<int>? allowedNoteIds,
   }) {
+    final effectiveAllowed = allowedNoteIds ?? _allowedNoteIdsProvider?.call();
+    if (effectiveAllowed != null && effectiveAllowed.isEmpty) return [];
+
     final allEmbeddings = _repository.getAllEmbeddings();
     if (allEmbeddings.isEmpty) return [];
 
     final scored = <ScoredEmbedding>[];
 
     for (final emb in allEmbeddings) {
+      if (effectiveAllowed != null && !effectiveAllowed.contains(emb.noteId)) continue;
       if (excludeNoteIds.contains(emb.noteId)) continue;
 
       final score = _cosineSimilarity(queryEmbedding, emb.embedding);
@@ -126,19 +143,23 @@ class VectorSearchService {
   }
 
   /// Get statistics about the stored embeddings.
-  EmbeddingStats getStats() {
+  EmbeddingStats getStats({Set<int>? allowedNoteIds}) {
+    final effectiveAllowed = allowedNoteIds ?? _allowedNoteIdsProvider?.call();
     final allEmbeddings = _repository.getAllEmbeddings();
-    if (allEmbeddings.isEmpty) {
+    final scopedEmbeddings = effectiveAllowed == null
+        ? allEmbeddings
+        : allEmbeddings.where((e) => effectiveAllowed.contains(e.noteId)).toList();
+    if (scopedEmbeddings.isEmpty) {
       return EmbeddingStats(totalChunks: 0, uniqueNotes: 0, avgChunksPerNote: 0, embeddingDimension: 0);
     }
 
-    final uniqueNoteIds = allEmbeddings.map((e) => e.noteId).toSet();
+    final uniqueNoteIds = scopedEmbeddings.map((e) => e.noteId).toSet();
 
     return EmbeddingStats(
-      totalChunks: allEmbeddings.length,
+      totalChunks: scopedEmbeddings.length,
       uniqueNotes: uniqueNoteIds.length,
-      avgChunksPerNote: allEmbeddings.length / uniqueNoteIds.length,
-      embeddingDimension: allEmbeddings.first.embedding.length,
+      avgChunksPerNote: scopedEmbeddings.length / uniqueNoteIds.length,
+      embeddingDimension: scopedEmbeddings.first.embedding.length,
     );
   }
 

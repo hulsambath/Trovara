@@ -73,6 +73,10 @@ class SettingViewModel extends BaseViewModel {
 
   Future<void> _autoSyncAfterSignIn(BuildContext context) async {
     try {
+      final currentUser = _driveService.currentUser;
+      if (currentUser != null) {
+        await _syncService.claimAnonymousNotesForUser(currentUser.id);
+      }
       final driveData = await _driveService.downloadJsonFromAppData('trovara_backup.json');
       Map<String, dynamic> mergedData;
       if (driveData != null) {

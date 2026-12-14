@@ -204,10 +204,7 @@ class SearchViewModel extends BaseViewModel {
     return _driveService.currentUser?.id;
   }
 
-  List<Note> _sourceNotes() {
-    final userId = _currentUserId;
-    return userId == null ? _noteService.notes : _noteService.notesForUser(userId);
-  }
+  List<Note> _sourceNotes() => _noteService.notesForUser(_currentUserId);
 
   List<Note> _computeFilteredNotes() {
     var notes = List<Note>.from(_sourceNotes());
