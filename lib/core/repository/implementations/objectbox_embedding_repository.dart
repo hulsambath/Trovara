@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:trovara/core/repository/base/objectbox_store_manager.dart';
 import 'package:trovara/core/repository/interfaces/embedding_repository.dart';
@@ -18,7 +19,54 @@ class ObjectBoxEmbeddingRepository implements IEmbeddingRepository {
 
     final store = await ObjectBoxStoreManager().store;
     _box = store.box<NoteEmbedding>();
+    _backfillLegacyHnswVectors();
     _isInitialized = true;
+  }
+
+  Condition<NoteEmbedding> _unindexedCondition() => NoteEmbedding_.vector384
+      .isNull()
+      .and(NoteEmbedding_.vector768.isNull())
+      .and(NoteEmbedding_.vector1536.isNull())
+      .and(NoteEmbedding_.vector3072.isNull());
+
+  void _backfillLegacyHnswVectors() {
+    final query = _box.query(_unindexedCondition()).build();
+    try {
+      final legacyRows = query.find();
+      if (legacyRows.isEmpty) return;
+
+      final updated = <NoteEmbedding>[];
+      for (final row in legacyRows) {
+        final vec = row.embedding;
+        switch (vec.length) {
+          case 384:
+            row.vector384 = Float32List.fromList(vec);
+          case 768:
+            row.vector768 = Float32List.fromList(vec);
+          case 1536:
+            row.vector1536 = Float32List.fromList(vec);
+          case 3072:
+            row.vector3072 = Float32List.fromList(vec);
+          default:
+            continue;
+        }
+        updated.add(row);
+      }
+      if (updated.isNotEmpty) {
+        _box.putMany(updated);
+      }
+    } finally {
+      query.close();
+    }
+  }
+
+  bool _hasLegacyUnindexedRows() {
+    final query = _box.query(_unindexedCondition()).build();
+    try {
+      return query.count() > 0;
+    } finally {
+      query.close();
+    }
   }
 
   @override
@@ -48,41 +96,53 @@ class ObjectBoxEmbeddingRepository implements IEmbeddingRepository {
     if (allowedNoteIds != null && allowedNoteIds.isEmpty) return const [];
     if (maxResults <= 0) return const [];
 
-    final fetchLimit = excludeNoteIds != null && excludeNoteIds.isNotEmpty
-        ? max(maxResults + excludeNoteIds.length * 4, maxResults * 2)
-        : maxResults;
+    final totalCount = _box.count();
+    if (totalCount == 0) return const [];
 
-    final hnswCondition = switch (queryVector.length) {
-      384 => NoteEmbedding_.vector384.nearestNeighborsF32(queryVector, fetchLimit),
-      768 => NoteEmbedding_.vector768.nearestNeighborsF32(queryVector, fetchLimit),
-      1536 => NoteEmbedding_.vector1536.nearestNeighborsF32(queryVector, fetchLimit),
-      3072 => NoteEmbedding_.vector3072.nearestNeighborsF32(queryVector, fetchLimit),
-      _ => null,
-    };
-    if (hnswCondition == null) return null;
+    // If any legacy rows lack HNSW vectors, fall back to brute-force so
+    // unchanged notes are never silently dropped alongside newly indexed ones.
+    if (_hasLegacyUnindexedRows()) return null;
 
-    final condition = allowedNoteIds != null
-        ? hnswCondition.and(NoteEmbedding_.noteId.oneOf(allowedNoteIds.toList()))
-        : hnswCondition;
+    final hasExclusions = excludeNoteIds != null && excludeNoteIds.isNotEmpty;
+    var fetchLimit = hasExclusions ? max(maxResults * 2, 20) : maxResults;
 
-    final query = _box.query(condition).build();
-    try {
-      final hits = query.findWithScores();
-      // Legacy rows created before HNSW properties have null vector<dim>;
-      // fall back to brute-force over embeddingData until re-embedded.
-      if (hits.isEmpty && _box.count() > 0) return null;
+    while (true) {
+      final hnswCondition = switch (queryVector.length) {
+        384 => NoteEmbedding_.vector384.nearestNeighborsF32(queryVector, fetchLimit),
+        768 => NoteEmbedding_.vector768.nearestNeighborsF32(queryVector, fetchLimit),
+        1536 => NoteEmbedding_.vector1536.nearestNeighborsF32(queryVector, fetchLimit),
+        3072 => NoteEmbedding_.vector3072.nearestNeighborsF32(queryVector, fetchLimit),
+        _ => null,
+      };
+      if (hnswCondition == null) return null;
 
-      final out = <({NoteEmbedding embedding, double score})>[];
-      for (final hit in hits) {
-        final emb = hit.object;
-        if (allowedNoteIds != null && !allowedNoteIds.contains(emb.noteId)) continue;
-        if (excludeNoteIds != null && excludeNoteIds.contains(emb.noteId)) continue;
-        out.add((embedding: emb, score: 1.0 - hit.score));
-        if (out.length >= maxResults) break;
+      var condition = hnswCondition;
+      if (allowedNoteIds != null) {
+        condition = condition.and(NoteEmbedding_.noteId.oneOf(allowedNoteIds.toList()));
       }
-      return out;
-    } finally {
-      query.close();
+      if (hasExclusions) {
+        condition = condition.and(NoteEmbedding_.noteId.notOneOf(excludeNoteIds.toList()));
+      }
+
+      final query = _box.query(condition).build();
+      try {
+        final hits = query.findWithScores();
+        final out = <({NoteEmbedding embedding, double score})>[];
+        for (final hit in hits) {
+          final emb = hit.object;
+          if (allowedNoteIds != null && !allowedNoteIds.contains(emb.noteId)) continue;
+          if (hasExclusions && excludeNoteIds.contains(emb.noteId)) continue;
+          out.add((embedding: emb, score: 1.0 - hit.score));
+          if (out.length >= maxResults) break;
+        }
+
+        if (out.length >= maxResults || fetchLimit >= totalCount) {
+          return out;
+        }
+        fetchLimit = min(fetchLimit * 2, totalCount);
+      } finally {
+        query.close();
+      }
     }
   }
 

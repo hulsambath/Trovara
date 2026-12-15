@@ -130,7 +130,9 @@ class VectorSearchService {
         }
       }
       scored.sort((a, b) => b.score.compareTo(a.score));
-      return scored.take(topK).toList();
+      if (scored.length >= topK || hnswResults.length < topK) {
+        return scored.take(topK).toList();
+      }
     }
 
     final allEmbeddings = _repository.getAllEmbeddings();

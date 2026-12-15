@@ -406,8 +406,119 @@ void main() {
         expect(results, hasLength(1));
         expect(results.first.embedding.noteId, 3);
       });
+
+      patrolTest('mixed DB returns legacy unindexed chunks alongside HNSW-indexed rows', ($) async {
+        final mixedRepo = _MixedDbStubEmbeddingRepository(
+          embeddings: [
+            // Newly indexed 384-dim row
+            NoteEmbedding.fromVector(
+              noteId: 1,
+              chunkIndex: 0,
+              chunkText: 'Newly indexed note',
+              vector: List<double>.generate(384, (i) => i < 2 ? 0.7 : 0.0),
+              modelVersion: 'bge-small',
+              noteUpdatedAt: DateTime.now(),
+            ),
+            // Legacy unindexed 384-dim row (vector384 == null, only embeddingData)
+            NoteEmbedding(
+              noteId: 2,
+              chunkIndex: 0,
+              chunkText: 'Unchanged legacy note',
+              embeddingData: NoteEmbedding.serializeEmbedding(List<double>.generate(384, (i) => i == 0 ? 1.0 : 0.0)),
+              modelVersion: 'bge-small',
+              noteUpdatedAt: DateTime.now(),
+            ),
+          ],
+        );
+        final mixedService = VectorSearchService(repository: mixedRepo);
+        final query = List<double>.generate(384, (i) => i == 0 ? 1.0 : 0.0);
+
+        final results = mixedService.search(query, topK: 5, minScore: 0.5, allowedNoteIds: {1, 2});
+
+        expect(results, hasLength(2));
+        expect(results.map((r) => r.embedding.noteId), equals([2, 1]));
+      });
+
+      patrolTest('findSimilarToNote returns topK non-excluded hits even when excluded note saturates candidates', (
+        $,
+      ) async {
+        // Note 1 has 12 chunks all identical to query; Notes 2, 3, 4 have 1 chunk each.
+        final saturatedHits = <({NoteEmbedding embedding, double score})>[];
+        final allEmbeddings = <NoteEmbedding>[];
+        for (var c = 0; c < 12; c++) {
+          final emb = NoteEmbedding(
+            noteId: 1,
+            chunkIndex: c,
+            chunkText: 'Excluded chunk $c',
+            embeddingData: NoteEmbedding.serializeEmbedding([1.0, 0.0, 0.0]),
+            modelVersion: 'm',
+            noteUpdatedAt: DateTime.now(),
+          );
+          allEmbeddings.add(emb);
+          saturatedHits.add((embedding: emb, score: 1.0));
+        }
+        for (var id = 2; id <= 4; id++) {
+          allEmbeddings.add(
+            NoteEmbedding(
+              noteId: id,
+              chunkIndex: 0,
+              chunkText: 'Other note $id',
+              embeddingData: NoteEmbedding.serializeEmbedding([0.8, 0.2, 0.0]),
+              modelVersion: 'm',
+              noteUpdatedAt: DateTime.now(),
+            ),
+          );
+        }
+
+        final saturatedRepo = _SaturatedExclusionRepo(allEmbeddings: allEmbeddings, hnswHits: saturatedHits);
+        final saturatedService = VectorSearchService(repository: saturatedRepo);
+
+        final results = saturatedService.findSimilarToNote(1, topK: 3, minScore: 0.5);
+
+        expect(results, hasLength(3));
+        expect(results.every((r) => r.embedding.noteId != 1), isTrue);
+        expect(results.map((r) => r.embedding.noteId).toSet(), equals({2, 3, 4}));
+      });
     });
   });
+}
+
+class _MixedDbStubEmbeddingRepository extends MockEmbeddingRepository {
+  final List<NoteEmbedding> embeddings;
+
+  _MixedDbStubEmbeddingRepository({required this.embeddings});
+
+  @override
+  List<NoteEmbedding> getAllEmbeddings() => embeddings;
+
+  @override
+  List<({NoteEmbedding embedding, double score})>? searchNearestNeighbors(
+    List<double> queryVector, {
+    int maxResults = 50,
+    Set<int>? allowedNoteIds,
+    Set<int>? excludeNoteIds,
+  }) => null;
+}
+
+class _SaturatedExclusionRepo extends MockEmbeddingRepository {
+  final List<NoteEmbedding> allEmbeddings;
+  final List<({NoteEmbedding embedding, double score})> hnswHits;
+
+  _SaturatedExclusionRepo({required this.allEmbeddings, required this.hnswHits});
+
+  @override
+  List<NoteEmbedding> getEmbeddingsByNoteId(int noteId) => allEmbeddings.where((e) => e.noteId == noteId).toList();
+
+  @override
+  List<NoteEmbedding> getAllEmbeddings() => allEmbeddings;
+
+  @override
+  List<({NoteEmbedding embedding, double score})>? searchNearestNeighbors(
+    List<double> queryVector, {
+    int maxResults = 50,
+    Set<int>? allowedNoteIds,
+    Set<int>? excludeNoteIds,
+  }) => hnswHits.take(maxResults).toList();
 }
 
 class _HnswStubEmbeddingRepository extends MockEmbeddingRepository {
