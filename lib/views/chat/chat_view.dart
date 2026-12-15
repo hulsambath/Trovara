@@ -28,14 +28,23 @@ final Logger _chatUiLogger = Logger();
 /// When [embedded] is true the view is shown inside the main tab bar
 /// and uses `root: false` so it doesn't re-create providers at the root.
 class ChatView extends StatelessWidget {
-  const ChatView({super.key, this.embedded = false});
+  const ChatView({super.key, this.embedded = false, @visibleForTesting this.viewModelOverride});
 
   final bool embedded;
+  final ChatViewModel? viewModelOverride;
 
   @override
-  Widget build(BuildContext context) => ViewModelProvider<ChatViewModel>(
-    create: (context) => ChatViewModel(),
-    root: !embedded,
-    builder: (context, viewModel, child) => _ChatContent(viewModel, embedded: embedded),
-  );
+  Widget build(BuildContext context) {
+    if (viewModelOverride != null) {
+      return ListenableBuilder(
+        listenable: viewModelOverride!,
+        builder: (context, _) => _ChatContent(viewModelOverride!, embedded: embedded),
+      );
+    }
+    return ViewModelProvider<ChatViewModel>(
+      create: (context) => ChatViewModel(),
+      root: !embedded,
+      builder: (context, viewModel, child) => _ChatContent(viewModel, embedded: embedded),
+    );
+  }
 }

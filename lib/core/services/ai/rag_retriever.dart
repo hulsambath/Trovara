@@ -102,18 +102,21 @@ class RagRetriever {
     String? conversationContext,
     int topKChunks = 3,
     int expansionCount = 3,
+    bool allowCloudRewrite = true,
   }) async {
     final trimmed = userQuestion.trim();
     if (trimmed.isEmpty) {
       return (fusedChunks: <ScoredEmbedding>[], chunkContexts: <Map<String, String>>[]);
     }
 
-    // 1) Rewrite
-    final rewritten = await _queryRewriteService.rewrite(trimmed, conversationContext: conversationContext);
+    // 1) Rewrite (bypassed when On-Device mode is active so no user text leaves the device)
+    final rewritten = allowCloudRewrite
+        ? await _queryRewriteService.rewrite(trimmed, conversationContext: conversationContext)
+        : trimmed;
 
-    // 2) Expand (expansionCount variations; 1 disables expansion)
+    // 2) Expand (expansionCount variations; 1 or On-Device mode disables cloud expansion)
     List<String> queries;
-    if (expansionCount <= 1) {
+    if (!allowCloudRewrite || expansionCount <= 1) {
       queries = [rewritten];
     } else {
       final expanded = await _multiQueryExpansionService.expand(rewritten, count: expansionCount);

@@ -198,14 +198,18 @@ class VectorSearchService {
 
     final dimension = embeddings.first.length;
     final result = List<double>.filled(dimension, 0.0);
+    var validCount = 0;
 
     for (final emb in embeddings) {
+      if (emb.length != dimension) continue;
+      validCount++;
       for (int i = 0; i < dimension; i++) {
         result[i] += emb[i];
       }
     }
 
-    final count = embeddings.length.toDouble();
+    if (validCount == 0) return [];
+    final count = validCount.toDouble();
     for (int i = 0; i < dimension; i++) {
       result[i] /= count;
     }

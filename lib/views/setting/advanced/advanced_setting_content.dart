@@ -55,20 +55,6 @@ class _AdvancedSettingContent extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-
-        // ── AI Search ─────────────────────────────────────────────────────────
-        _buildSectionLabel(context, 'AI Search'),
-        const SizedBox(height: 8),
-        TrovaraCard(
-          child: ListTile(
-            leading: Icon(LucideIcons.refreshCw, color: Theme.of(context).colorScheme.primary),
-            title: const Text('Re-index all notes'),
-            subtitle: const Text('Fixes missing search results by rebuilding the search index'),
-            trailing: const Icon(LucideIcons.chevronRight),
-            onTap: () => viewModel.reembedAllNotes(context),
-          ),
-        ),
         const SizedBox(height: kToolbarHeight * 2),
       ],
     ),

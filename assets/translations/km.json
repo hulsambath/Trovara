@@ -26,6 +26,17 @@
       "byok_badge": "BYOK",
       "pro_badge": "Pro",
       "upgrade_cta": "ដំឡើងកំណែ ដើម្បីចម្លើយប្រសើរ"
+    },
+    "unavailable": {
+      "on_device_title": "មិនទាន់បានទាញយកម៉ូដែលនៅលើឧបករណ៍",
+      "on_device_body": "ទាញយកម៉ូដែលស្វែងរកក្នុងមូលដ្ឋាន (~{size}) ដើម្បីស្វែងរកកំណត់ចំណាំដោយគ្មានអ៊ីនធឺណិត។",
+      "download_button": "ទាញយក",
+      "byok_title": "ត្រូវការសោ API",
+      "byok_body": "កំណត់សោ BYOK របស់អ្នកក្នុង AI & ម៉ូដែល ដើម្បីប្រើម៉ូដែល Cloud ផ្ទាល់ខ្លួន។",
+      "open_ai_settings": "បើក AI & ម៉ូដែល",
+      "cloud_title": "Cloud AI មិនអាចប្រើបានទេ",
+      "cloud_body": "ពិនិត្យការតភ្ជាប់ ឬការកំណត់ AI & ម៉ូដែល ឬប្តូរទៅនៅលើឧបករណ៍។",
+      "switch_on_device": "ប្តូរទៅនៅលើឧបករណ៍"
     }
   },
   "pro": {
@@ -51,6 +62,57 @@
       "error_cancelled": "ការទិញត្រូវបានបោះបង់។",
       "error_unavailable": "មិនអាចទិញនៅលើឧបករណ៍នេះ។",
       "error_generic": "មានបញ្ហា៖ {message}"
+    }
+  },
+  "settings": {
+    "ai_models": {
+      "title": "AI & ម៉ូដែល",
+      "engine_on_device_short": "នៅលើឧបករណ៍",
+      "engine_byok_short": "BYOK",
+      "engine_pro_short": "Pro Cloud",
+      "summary": "ម៉ាស៊ីន៖ {engine} | លិបិក្រម៖ {indexed}/{total} កំណត់ចំណាំ"
+    },
+    "ai": {
+      "engine_section": "ម៉ាស៊ីនសកម្ម",
+      "engine_on_device": "នៅលើឧបករណ៍",
+      "engine_on_device_desc": "ឯកជន គ្មានអ៊ីនធឺណិត ឥតគិតថ្លៃ",
+      "engine_on_device_search_only": "ការស្វែងរកក្នុងមូលដ្ឋាន (ONNX) រួចរាល់; ការជជែកលើឧបករណ៍នឹងមកដល់ឆាប់ៗ",
+      "engine_byok": "BYOK (ប្រើសោ API ផ្ទាល់ខ្លួន)",
+      "engine_byok_ready": "ប្រើសោ Gemini API ដែលបានរក្សាទុក",
+      "engine_byok_needs_key": "បន្ថែមសោ Gemini API ខាងក្រោមដើម្បីបើក",
+      "engine_pro": "Pro Cloud",
+      "engine_pro_ready": "ម៉ូដែល Cloud កម្រិតខ្ពស់ និងការទាញយកប្រសើរ",
+      "engine_pro_locked": "ដំឡើងកម្រិតទៅ Trovara Pro ដើម្បីដោះសោ",
+      "byok_section": "ប្រើសោផ្ទាល់ខ្លួន (BYOK)",
+      "byok_current": "សោដែលបានរក្សាទុក៖ {masked}",
+      "byok_input_label": "សោ Gemini API",
+      "byok_input_hint": "បិទភ្ជាប់សោ API របស់អ្នក (ឧ. AIza...)",
+      "byok_show": "បង្ហាញសោ",
+      "byok_hide": "លាក់សោ",
+      "byok_save": "រក្សាទុកសោ",
+      "byok_clear": "លុប",
+      "byok_saved": "បានរក្សាទុកសោ API ដោយសុវត្ថិភាព។",
+      "byok_cleared": "បានលុបសោ API។",
+      "byok_required_for_engine": "សូមរក្សាទុកសោ API ត្រឹមត្រូវមុនពេលជ្រើស BYOK។",
+      "byok_error_empty": "សូមបញ្ចូលសោ API។",
+      "byok_error_whitespace": "សោ API មិនអាចមានដកឃ្លាបានទេ។",
+      "byok_error_too_short": "សោ API ខ្លីពេក។",
+      "byok_privacy_note": "រក្សាទុកក្នុងឧបករណ៍ដោយសុវត្ថិភាព; មិនដែលធ្វើសមកាលកម្មទេ។",
+      "on_device_section": "ម៉ូដែលនៅលើឧបករណ៍ & លិបិក្រម",
+      "model_title": "ម៉ូដែលស្វែងរក ONNX",
+      "model_status_ready": "បានទាញយក (~{size})",
+      "model_status_not_downloaded": "មិនទាន់ទាញយក (~{size})",
+      "model_downloading_pct": "កំពុងទាញយក… {pct}%",
+      "model_download": "ទាញយកម៉ូដែល",
+      "model_delete": "លុបម៉ូដែលដែលបានរក្សាទុក",
+      "model_ready": "ម៉ូដែលនៅលើឧបករណ៍រួចរាល់ហើយ។",
+      "model_deleted": "បានលុបម៉ូដែលដែលបានរក្សាទុក។",
+      "model_download_failed": "ទាញយកបរាជ័យ៖ {error}",
+      "reindex_title": "បង្កើតលិបិក្រមកំណត់ចំណាំឡើងវិញ",
+      "reindex_subtitle": "{indexed} ក្នុងចំណោម {total} កំណត់ចំណាំមានលិបិក្រម",
+      "reindex_unavailable": "ទាញយកម៉ូដែលនៅលើឧបករណ៍ ឬកំណត់សោ API មុនពេលបង្កើតលិបិក្រម។",
+      "reindex_success": "បានបង្កើតលិបិក្រម {count} កំណត់ចំណាំឡើងវិញ។",
+      "reindex_failed": "បង្កើតលិបិក្រមបរាជ័យ៖ {error}"
     }
   }
 }

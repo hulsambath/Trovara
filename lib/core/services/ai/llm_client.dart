@@ -78,6 +78,9 @@ class LlmClient {
   /// Whether the client has been successfully initialized with a valid API key.
   bool get isAvailable => _isInitialized && (_provider == LlmProvider.onDevice || _apiKey.isNotEmpty);
 
+  /// Whether this client has enough configuration to initialize on demand.
+  bool get canInitialize => _provider == LlmProvider.onDevice || _apiKey.isNotEmpty;
+
   LlmProvider get provider => _provider;
 
   /// The name of the underlying generative model.

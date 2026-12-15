@@ -31,6 +31,7 @@ class RagAttribution {
     required List<RagChatTurn> priorTurns,
     required int searchTopK,
     required double minScore,
+    bool allowCloudRewrite = true,
   }) async {
     final stats = _vectorSearchService.getStats();
     if (stats.totalChunks == 0) return [];
@@ -44,6 +45,7 @@ class RagAttribution {
         minScore: minScore,
         expectedEmbeddingDim: stats.embeddingDimension,
         conversationContext: memory.rewriteContext.isEmpty ? null : memory.rewriteContext,
+        allowCloudRewrite: allowCloudRewrite,
       );
 
       return RagSupport.uniqueInOrder(retrieved.chunkContexts.map((c) => c['title'] ?? '').where((t) => t.isNotEmpty));
@@ -63,6 +65,7 @@ class RagAttribution {
     required int searchTopK,
     required double minScore,
     required int maxNotes,
+    bool allowCloudRewrite = true,
   }) async {
     final stats = _vectorSearchService.getStats();
     if (stats.totalChunks == 0) return [];
@@ -76,6 +79,7 @@ class RagAttribution {
         minScore: minScore,
         expectedEmbeddingDim: stats.embeddingDimension,
         conversationContext: memory.rewriteContext.isEmpty ? null : memory.rewriteContext,
+        allowCloudRewrite: allowCloudRewrite,
       );
 
       if (retrieved.fusedChunks.isEmpty) return [];

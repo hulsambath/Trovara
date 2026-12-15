@@ -18,53 +18,25 @@ import 'package:trovara/models/note.dart';
 export 'package:trovara/core/services/ai/rag_result.dart' show RagResult;
 export 'package:trovara/core/services/ai/rag_retriever.dart' show RagQueryException, RagRetriever, RagRetrieval;
 
-/// Orchestrates the full RAG pipeline (chunk-centric retrieval; optional chat memory):
-///
-/// ```
-/// User Question
-///     │
-///     ▼ RagRetriever.retrieve()  (rewrite → expand → embed → search → RRF → resolve)
-///     │
-///     ▼ PromptBuilderService.buildSingleTurnUserPayload()  → RAG user message
-///     │
-///     ▼ LlmClient.generateWithMessages() / generateStreamWithMessages()  → answer
-///     │
-///     ▼ RagResult (answer + source titles)
-/// ```
-///
-/// Provides two generation entry points — [query] (non-streaming) and
-/// [queryStream] (token stream) — and delegates source attribution to
-/// [RagAttribution] via [getSourceTitles] / [getSourceDebugNotes].
-///
-/// [isAvailable] lets the UI show/hide the chat feature depending on whether
-/// the pipeline is ready.
+/// Orchestrates the RAG pipeline (retrieval → prompt assembly → generation)
+/// and delegates source attribution to [RagAttribution].
 class RagService {
   final EmbeddingService _embeddingService;
   final VectorSearchService _vectorSearchService;
   final PromptBuilderService _promptBuilderService;
   final LlmClient _llmClient;
+  final LlmClient Function()? _llmClientResolver;
   final RagRetriever _retriever;
   final RagAttribution _attribution;
   final Logger _logger = Logger();
 
-  /// Default fusion pool size per expanded query.
-  ///
-  /// This is NOT the final number of chunks used as context (that remains 3).
-  /// It controls how many candidates each expanded query contributes before RRF fusion.
+  LlmClient get _activeLlmClient => _llmClientResolver?.call() ?? _llmClient;
+
   static const int defaultSearchTopK = 5;
-
-  /// Minimum similarity score for a chunk to be considered relevant.
   static const double defaultMinScore = 0.3;
-
-  /// Legacy parameter from the previous note-centric prompt builder.
-  ///
-  /// Kept for API compatibility; ignored by the single-turn chunk-centric pipeline.
   static const int defaultMaxNotes = 5;
 
   /// Deterministic Reciprocal Rank Fusion (RRF) helper.
-  ///
-  /// Kept here as a stable, unit-testable entry point; delegates to
-  /// [RagRetriever.rrfFuse].
   static List<RrfKeyScore> rrfFuse({
     required List<List<String>> rankedKeysPerQuery,
     required Map<String, double> similarityByKey,
@@ -79,10 +51,12 @@ class RagService {
     required LlmClient llmClient,
     required QueryRewriteService queryRewriteService,
     required MultiQueryExpansionService multiQueryExpansionService,
+    LlmClient Function()? llmClientResolver,
   }) : _embeddingService = embeddingService,
        _vectorSearchService = vectorSearchService,
        _promptBuilderService = promptBuilderService,
        _llmClient = llmClient,
+       _llmClientResolver = llmClientResolver,
        _retriever = RagRetriever(
          embeddingService: embeddingService,
          vectorSearchService: vectorSearchService,
@@ -104,8 +78,13 @@ class RagService {
 
   /// Whether the full RAG pipeline is ready for queries.
   ///
-  /// Requires both the embedding service and the LLM client to be available.
-  bool get isAvailable => _embeddingService.isAvailable && _llmClient.isAvailable;
+  /// Requires both the embedding service and the active tier's LLM client
+  /// (On-Device, BYOK, or Pro Cloud) to be available or ready to initialize.
+  bool get isAvailable {
+    if (!_embeddingService.isAvailable) return false;
+    final client = _activeLlmClient;
+    return client.isAvailable || client.canInitialize;
+  }
 
   /// Execute a full RAG query and return the complete result.
   ///
@@ -125,6 +104,8 @@ class RagService {
       return RagSupport.emptyResult(RagSupport.notIndexedMessage);
     }
 
+    final client = _activeLlmClient;
+    final allowCloudRewrite = client.provider != LlmProvider.onDevice;
     final memory = RagSupport.prepareChatMemory(priorTurns);
 
     late final RagRetrieval retrieved;
@@ -137,6 +118,7 @@ class RagService {
         conversationContext: memory.rewriteContext.isEmpty ? null : memory.rewriteContext,
         topKChunks: depth.topKChunks,
         expansionCount: depth.expansionCount,
+        allowCloudRewrite: allowCloudRewrite,
       );
     } on RagQueryException catch (e) {
       return RagSupport.emptyResult(e.message);
@@ -172,7 +154,10 @@ class RagService {
     );
 
     try {
-      final answer = await _llmClient.generateWithMessages(
+      if (!client.isAvailable && client.canInitialize) {
+        await client.initialize();
+      }
+      final answer = await client.generateWithMessages(
         systemPrompt: PromptBuilderService.singleTurnSystemPrompt,
         history: memory.llmHistory,
         userMessage: userPayload,
@@ -223,6 +208,8 @@ class RagService {
         return;
       }
 
+      final client = _activeLlmClient;
+      final allowCloudRewrite = client.provider != LlmProvider.onDevice;
       final memory = RagSupport.prepareChatMemory(priorTurns);
 
       final retrieved = await _retriever.retrieve(
@@ -233,6 +220,7 @@ class RagService {
         conversationContext: memory.rewriteContext.isEmpty ? null : memory.rewriteContext,
         topKChunks: depth.topKChunks,
         expansionCount: depth.expansionCount,
+        allowCloudRewrite: allowCloudRewrite,
       );
 
       final userPayload = _promptBuilderService.buildSingleTurnUserPayload(
@@ -245,8 +233,12 @@ class RagService {
         return;
       }
 
+      if (!client.isAvailable && client.canInitialize) {
+        await client.initialize();
+      }
+
       // Note: `await for` (not `yield*`) is required so stream errors are caught here.
-      await for (final chunk in _llmClient.generateStreamWithMessages(
+      await for (final chunk in client.generateStreamWithMessages(
         systemPrompt: PromptBuilderService.singleTurnSystemPrompt,
         history: memory.llmHistory,
         userMessage: userPayload,
@@ -273,7 +265,13 @@ class RagService {
     double minScore = defaultMinScore,
     // ignore: unused_parameter
     int maxNotes = defaultMaxNotes, // ignored (single-turn chunk-centric mode)
-  }) => _attribution.sourceTitles(userQuestion, priorTurns: priorTurns, searchTopK: searchTopK, minScore: minScore);
+  }) => _attribution.sourceTitles(
+    userQuestion,
+    priorTurns: priorTurns,
+    searchTopK: searchTopK,
+    minScore: minScore,
+    allowCloudRewrite: _activeLlmClient.provider != LlmProvider.onDevice,
+  );
 
   /// Fully-hydrated note entities used as sources, for debugging.
   Future<List<Note>> getSourceDebugNotes(
@@ -288,5 +286,6 @@ class RagService {
     searchTopK: searchTopK,
     minScore: minScore,
     maxNotes: maxNotes,
+    allowCloudRewrite: _activeLlmClient.provider != LlmProvider.onDevice,
   );
 }

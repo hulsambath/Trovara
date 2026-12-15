@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
@@ -9,6 +10,9 @@ import 'package:logger/logger.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:trovara/core/base/base_view_model.dart';
 import 'package:trovara/core/di/service_locator.dart';
+import 'package:trovara/core/services/ai/chat_tier.dart';
+import 'package:trovara/core/services/ai/chat_tier_resolver.dart';
+import 'package:trovara/core/services/ai/vector_search_service.dart';
 import 'package:trovara/core/services/auth/google_drive_service.dart';
 import 'package:trovara/core/services/chat/chat_service.dart';
 import 'package:trovara/core/services/notes/note_service.dart';
@@ -24,10 +28,27 @@ class SettingViewModel extends BaseViewModel {
   final ChatService _chatService = ServiceLocator().chatService;
   final GoogleDriveSyncService _syncService = ServiceLocator().googleDriveSyncService;
   final ProAccessService _proAccessService = ServiceLocator().proAccessService;
+  final ChatTierResolver _chatTierResolver = ServiceLocator().chatTierResolver;
+  final VectorSearchService _vectorSearchService = ServiceLocator().vectorSearchService;
   final Logger _logger = Logger();
 
   bool get isSignedIn => _driveService.isSignedIn;
   bool get isProUnlocked => _proAccessService.isProUnlocked;
+
+  String get aiStatusSummary {
+    final engineLabel = switch (_chatTierResolver.resolveEngine()) {
+      ChatEngine.onDevice => tr('settings.ai_models.engine_on_device_short'),
+      ChatEngine.byokCloud => tr('settings.ai_models.engine_byok_short'),
+      ChatEngine.premiumCloud => tr('settings.ai_models.engine_pro_short'),
+    };
+    final indexed = _vectorSearchService.getStats().uniqueNotes;
+    final total = _noteService.notes.where((n) => !n.isDeleted).length;
+    return tr(
+      'settings.ai_models.summary',
+      namedArgs: {'engine': engineLabel, 'indexed': '$indexed', 'total': '$total'},
+    );
+  }
+
   String? _accountName;
   String? _accountEmail;
   String? _accountPhotoUrl;
@@ -37,6 +58,7 @@ class SettingViewModel extends BaseViewModel {
 
   SettingViewModel() {
     _proAccessService.addListener(_onProAccessChanged);
+    _chatTierResolver.addListener(_onProAccessChanged);
     Future.microtask(() => _refreshAccount());
   }
 
@@ -45,6 +67,7 @@ class SettingViewModel extends BaseViewModel {
   @override
   void dispose() {
     _proAccessService.removeListener(_onProAccessChanged);
+    _chatTierResolver.removeListener(_onProAccessChanged);
     super.dispose();
   }
 
@@ -242,6 +265,11 @@ class SettingViewModel extends BaseViewModel {
 
   void openAdvancedSettings(BuildContext context) {
     context.push('/settings/advanced');
+  }
+
+  Future<void> openAiSettings(BuildContext context) async {
+    await context.push('/settings/ai');
+    notifyListeners();
   }
 
   void openProPaywall(BuildContext context) {

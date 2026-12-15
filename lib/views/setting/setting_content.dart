@@ -163,12 +163,25 @@ class _SettingContent extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
+        // ── AI & Models ───────────────────────────────────────────────────────
+        TrovaraCard(
+          child: ListTile(
+            key: const ValueKey('settings-ai-tile'),
+            leading: Icon(LucideIcons.cpu, color: Theme.of(context).colorScheme.primary),
+            title: Text(tr('settings.ai_models.title')),
+            subtitle: Text(viewModel.aiStatusSummary),
+            trailing: const Icon(LucideIcons.chevronRight),
+            onTap: () => viewModel.openAiSettings(context),
+          ),
+        ),
+        const SizedBox(height: 16),
+
         // ── Advanced ──────────────────────────────────────────────────────────
         TrovaraCard(
           child: ListTile(
             leading: Icon(LucideIcons.settings2, color: Theme.of(context).colorScheme.onSurfaceVariant),
             title: const Text('Advanced'),
-            subtitle: const Text('Export formats, import from other apps, AI search'),
+            subtitle: const Text('Export formats, import from other apps'),
             trailing: const Icon(LucideIcons.chevronRight),
             onTap: () => viewModel.openAdvancedSettings(context),
           ),

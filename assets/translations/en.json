@@ -26,6 +26,17 @@
       "byok_badge": "BYOK",
       "pro_badge": "Pro",
       "upgrade_cta": "Upgrade for better answers"
+    },
+    "unavailable": {
+      "on_device_title": "On-device model not downloaded",
+      "on_device_body": "Download the local search model (~{size}) to search your notes offline.",
+      "download_button": "Download",
+      "byok_title": "API key required",
+      "byok_body": "Set up your BYOK key in AI & Models to use your own cloud model.",
+      "open_ai_settings": "Open AI & Models",
+      "cloud_title": "Cloud AI unavailable",
+      "cloud_body": "Check your connection or AI & Models settings, or switch to On-device.",
+      "switch_on_device": "Switch to On-device"
     }
   },
   "pro": {
@@ -51,6 +62,57 @@
       "error_cancelled": "Purchase cancelled.",
       "error_unavailable": "Purchase unavailable on this device.",
       "error_generic": "Something went wrong: {message}"
+    }
+  },
+  "settings": {
+    "ai_models": {
+      "title": "AI & Models",
+      "engine_on_device_short": "On-Device",
+      "engine_byok_short": "BYOK",
+      "engine_pro_short": "Pro Cloud",
+      "summary": "Engine: {engine} | Index: {indexed}/{total} notes"
+    },
+    "ai": {
+      "engine_section": "Active Engine",
+      "engine_on_device": "On-Device",
+      "engine_on_device_desc": "Private, offline, zero cost",
+      "engine_on_device_search_only": "Local semantic search (ONNX) ready; on-device chat generation coming soon",
+      "engine_byok": "BYOK (Own API Key)",
+      "engine_byok_ready": "Uses your saved Gemini API key",
+      "engine_byok_needs_key": "Add your Gemini API key below to enable",
+      "engine_pro": "Pro Cloud",
+      "engine_pro_ready": "Premium cloud models & enhanced retrieval",
+      "engine_pro_locked": "Upgrade to Trovara Pro to unlock",
+      "byok_section": "Bring Your Own Key (BYOK)",
+      "byok_current": "Saved key: {masked}",
+      "byok_input_label": "Gemini API Key",
+      "byok_input_hint": "Paste your API key (e.g. AIza...)",
+      "byok_show": "Show key",
+      "byok_hide": "Hide key",
+      "byok_save": "Save key",
+      "byok_clear": "Clear",
+      "byok_saved": "API key saved securely.",
+      "byok_cleared": "API key removed.",
+      "byok_required_for_engine": "Save a valid API key before selecting BYOK.",
+      "byok_error_empty": "Please enter an API key.",
+      "byok_error_whitespace": "API key must not contain spaces.",
+      "byok_error_too_short": "API key looks too short.",
+      "byok_privacy_note": "Stored locally in secure storage; never synced.",
+      "on_device_section": "On-Device Model & Index",
+      "model_title": "ONNX Search Model",
+      "model_status_ready": "Downloaded (~{size})",
+      "model_status_not_downloaded": "Not downloaded (~{size})",
+      "model_downloading_pct": "Downloading… {pct}%",
+      "model_download": "Download model",
+      "model_delete": "Delete cached model",
+      "model_ready": "On-device model is ready.",
+      "model_deleted": "Cached model deleted.",
+      "model_download_failed": "Download failed: {error}",
+      "reindex_title": "Re-index all notes",
+      "reindex_subtitle": "{indexed} of {total} notes indexed",
+      "reindex_unavailable": "Download the on-device model or configure an API key before re-indexing.",
+      "reindex_success": "Re-indexed {count} note(s).",
+      "reindex_failed": "Re-index failed: {error}"
     }
   }
 }
