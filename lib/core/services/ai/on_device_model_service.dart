@@ -49,9 +49,45 @@ class OnDeviceModelService {
   bool get isReady => _cached != null;
   ResolvedModelPaths? get cachedPaths => _cached;
 
+  /// Total approximate download size in bytes for the on-device embedding bundle.
+  static int get totalApproxBytes =>
+      OnDeviceModelManifest.encoderApproxBytes + OnDeviceModelManifest.tokenizerApproxBytes;
+
+  /// Human-readable approximate size label (e.g. `118 MB`).
+  static String get approxSizeLabel => '${(totalApproxBytes / (1024 * 1024)).round()} MB';
+
   OnDeviceModelService({http.Client? client, Future<Directory> Function()? docsDirResolver})
     : _client = client ?? http.Client(),
       _docsDirResolver = docsDirResolver ?? getApplicationDocumentsDirectory;
+
+  /// Checks whether the model files already exist locally without downloading.
+  ///
+  /// Safe to call during app startup without triggering network traffic.
+  Future<bool> tryLoadLocal() async {
+    if (_cached != null) return true;
+    final root = await _modelDir();
+    final encoder = File(p.join(root, 'encoder.onnx'));
+    final tokenizer = File(p.join(root, 'tokenizer.spm'));
+    if (await encoder.exists() &&
+        await tokenizer.exists() &&
+        await encoder.length() > 0 &&
+        await tokenizer.length() > 0) {
+      _cached = ResolvedModelPaths(encoder: encoder.path, tokenizer: tokenizer.path);
+      return true;
+    }
+    return false;
+  }
+
+  /// Deletes the cached on-device model files from disk and resets [isReady].
+  Future<void> deleteModel() async {
+    _cached = null;
+    final root = await _modelDir();
+    final dir = Directory(root);
+    if (await dir.exists()) {
+      await dir.delete(recursive: true);
+    }
+    _logger.i('Deleted on-device model cache');
+  }
 
   Future<ResolvedModelPaths> ensureReady() async {
     if (_cached != null) return _cached!;

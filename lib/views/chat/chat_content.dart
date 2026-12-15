@@ -14,6 +14,9 @@ class _ChatContentState extends State<_ChatContent> {
   final ScrollController _scrollController = ScrollController();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
+  int _lastMessageCount = 0;
+  int _lastMessageLength = 0;
+
   ChatViewModel get viewModel => widget.viewModel;
 
   @override
@@ -22,25 +25,34 @@ class _ChatContentState extends State<_ChatContent> {
     super.dispose();
   }
 
+  bool _isNearBottom() {
+    if (!_scrollController.hasClients) return true;
+    final maxScroll = _scrollController.position.maxScrollExtent;
+    return (maxScroll - _scrollController.offset) <= 120;
+  }
+
   void _scrollToBottom() {
-    if (_scrollController.hasClients) {
-      Future.delayed(const Duration(milliseconds: 100), () {
-        if (_scrollController.hasClients) {
-          _scrollController.animateTo(
-            _scrollController.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOut,
-          );
-        }
-      });
-    }
+    if (!mounted || !_scrollController.hasClients) return;
+    _scrollController.animateTo(
+      _scrollController.position.maxScrollExtent,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (viewModel.hasMessages) _scrollToBottom();
-    });
+    final currentCount = viewModel.messages.length;
+    final currentLastLen = currentCount > 0 ? viewModel.messages.last.content.length : 0;
+    final messageAdded = currentCount > _lastMessageCount;
+    final streamAppended =
+        viewModel.isProcessing && currentCount == _lastMessageCount && currentLastLen > _lastMessageLength;
+    _lastMessageCount = currentCount;
+    _lastMessageLength = currentLastLen;
+
+    if (viewModel.hasMessages && (messageAdded || (streamAppended && _isNearBottom()))) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+    }
 
     final colors = Theme.of(context).colorScheme;
 
@@ -69,7 +81,8 @@ class _ChatContentState extends State<_ChatContent> {
         children: [
           Expanded(child: _buildMessageArea(context, colors)),
           _ChatInputField(onSubmit: viewModel.sendMessage, isEnabled: !viewModel.isProcessing),
-          const SizedBox(height: kBottomNavigationBarHeight / 2),
+          if (widget.embedded)
+            const SizedBox(key: ValueKey('chat-embedded-bottom-spacer'), height: kBottomNavigationBarHeight / 2),
         ],
       ),
     );
@@ -139,35 +152,117 @@ class _ChatContentState extends State<_ChatContent> {
     );
   }
 
-  Widget _buildUnavailableState(BuildContext context, ColorScheme colors) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(color: colors.primaryContainer.withValues(alpha: 0.3), shape: BoxShape.circle),
-            child: Icon(LucideIcons.sparkles, size: 32, color: colors.primary),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'Chat is not available',
-            key: const ValueKey('chat-unavailable-title'),
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600, color: colors.onSurface),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Please configure your API key to start asking questions about your notes.',
-            key: const ValueKey('chat-unavailable-body'),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
-            textAlign: TextAlign.center,
-          ),
-        ],
+  Widget _buildUnavailableState(BuildContext context, ColorScheme colors) {
+    final engine = viewModel.chatEngine;
+    final textTheme = Theme.of(context).textTheme;
+
+    late final String title;
+    late final String body;
+    late final Widget action;
+
+    switch (engine) {
+      case ChatEngine.onDevice:
+        title = tr('chat.unavailable.on_device_title');
+        body = tr('chat.unavailable.on_device_body', namedArgs: {'size': viewModel.onDeviceModelSizeLabel});
+        action = viewModel.isDownloadingModel
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 200,
+                    child: LinearProgressIndicator(
+                      value: viewModel.modelDownloadProgress > 0 ? viewModel.modelDownloadProgress : null,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    tr(
+                      'settings.ai.model_downloading_pct',
+                      namedArgs: {'pct': '${(viewModel.modelDownloadProgress * 100).round()}'},
+                    ),
+                    style: textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+                  ),
+                ],
+              )
+            : FilledButton.icon(
+                key: const ValueKey('chat-download-model-button'),
+                onPressed: viewModel.downloadOnDeviceModel,
+                icon: const Icon(LucideIcons.download, size: 16),
+                label: Text(tr('chat.unavailable.download_button')),
+              );
+      case ChatEngine.byokCloud when !viewModel.hasByokKey:
+        title = tr('chat.unavailable.byok_title');
+        body = tr('chat.unavailable.byok_body');
+        action = FilledButton.icon(
+          key: const ValueKey('chat-open-ai-settings-button'),
+          onPressed: () => context.push('/settings/ai'),
+          icon: const Icon(LucideIcons.settings, size: 16),
+          label: Text(tr('chat.unavailable.open_ai_settings')),
+        );
+      case ChatEngine.byokCloud:
+      case ChatEngine.premiumCloud:
+        title = tr('chat.unavailable.cloud_title');
+        body = tr('chat.unavailable.cloud_body');
+        action = Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          alignment: WrapAlignment.center,
+          children: [
+            OutlinedButton.icon(
+              key: const ValueKey('chat-switch-on-device-button'),
+              onPressed: viewModel.switchToOnDevice,
+              icon: const Icon(LucideIcons.cpu, size: 16),
+              label: Text(tr('chat.unavailable.switch_on_device')),
+            ),
+            FilledButton.icon(
+              key: const ValueKey('chat-open-ai-settings-button'),
+              onPressed: () => context.push('/settings/ai'),
+              icon: const Icon(LucideIcons.settings, size: 16),
+              label: Text(tr('chat.unavailable.open_ai_settings')),
+            ),
+          ],
+        );
+    }
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(color: colors.primaryContainer.withValues(alpha: 0.3), shape: BoxShape.circle),
+              child: Icon(LucideIcons.sparkles, size: 32, color: colors.primary),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              title,
+              key: const ValueKey('chat-unavailable-title'),
+              style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600, color: colors.onSurface),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              body,
+              key: const ValueKey('chat-unavailable-body'),
+              style: textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            action,
+            if (viewModel.modelDownloadError != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                viewModel.modelDownloadError!,
+                style: textTheme.bodySmall?.copyWith(color: colors.error),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

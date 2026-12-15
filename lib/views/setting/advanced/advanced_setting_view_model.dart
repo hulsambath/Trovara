@@ -170,33 +170,6 @@ class AdvancedSettingViewModel extends BaseViewModel {
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  //  AI Search
-  // ═══════════════════════════════════════════════════════════════════════════
-
-  Future<void> reembedAllNotes(BuildContext context) async {
-    String? successMessage;
-    String? errorMessage;
-
-    await NmLoadingOverlay.showProcessing(context, () async {
-      try {
-        final embeddingService = ServiceLocator().embeddingService;
-        if (!embeddingService.isAvailable) {
-          errorMessage = 'Embeddings are not configured. Please set up an embeddings API key before re-indexing notes.';
-          return;
-        }
-        final notes = _noteService.notes;
-        await embeddingService.reembedAll(notes);
-        successMessage = 'Successfully re-indexed ${notes.length} notes';
-      } catch (e) {
-        errorMessage = 'Failed to re-index notes: $e';
-      }
-    });
-
-    if (successMessage != null && context.mounted) NmToast.success(context, successMessage!);
-    if (errorMessage != null && context.mounted) NmToast.error(context, errorMessage!);
-  }
-
-  // ═══════════════════════════════════════════════════════════════════════════
   //  Private helpers
   // ═══════════════════════════════════════════════════════════════════════════
 

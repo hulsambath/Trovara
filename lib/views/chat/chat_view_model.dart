@@ -3,33 +3,31 @@ import 'dart:async';
 import 'package:logger/logger.dart';
 import 'package:trovara/core/base/base_view_model.dart';
 import 'package:trovara/core/di/service_locator.dart';
+import 'package:trovara/core/services/ai/byok_key_store.dart';
 import 'package:trovara/core/services/ai/chat_tier.dart';
 import 'package:trovara/core/services/ai/chat_tier_resolver.dart';
+import 'package:trovara/core/services/ai/embedding_service.dart';
+import 'package:trovara/core/services/ai/on_device_model_service.dart';
 import 'package:trovara/core/services/ai/rag_chat_memory.dart';
 import 'package:trovara/core/services/ai/rag_service.dart';
+import 'package:trovara/core/services/ai/retrieval_depth.dart';
 import 'package:trovara/core/services/chat/chat_service.dart';
 import 'package:trovara/core/services/chat/chat_source_service.dart';
 import 'package:trovara/models/chat_message.dart';
 import 'package:trovara/models/chat_source_note.dart';
 import 'package:trovara/models/chat_thread.dart';
-import 'package:trovara/models/note.dart';
+import 'package:trovara/views/chat/chat_message_mapper.dart';
 
-/// ViewModel for the Chat UI with auto-save history (ChatGPT architecture).
-///
-/// Each conversation maps to a [ChatThread] in the database. Messages are
-/// persisted to ObjectBox immediately as they are sent/received so history
-/// survives app restarts and syncs to Google Drive.
-///
-/// Architecture:
-/// ```
-/// ChatView  ←→  ChatViewModel  ←→  ChatService (persistence)
-///                                  ←→  RagService  (AI answers)
-/// ```
+/// ViewModel for the Chat UI with auto-save history.
 class ChatViewModel extends BaseViewModel {
   final RagService _ragService;
   final ChatService _chatService;
   final ChatSourceService _chatSourceService;
-  final ChatTierResolver _tierResolver = ServiceLocator().chatTierResolver;
+  final ChatTierResolver _tierResolver;
+  final ByokKeyStore _byokKeyStore;
+  final OnDeviceModelService _onDeviceModelService;
+  final EmbeddingService _embeddingService;
+  final RetrievalDepth Function()? _retrievalDepthProvider;
   final String? Function() _currentUserIdProvider;
   final Logger _logger;
 
@@ -43,19 +41,35 @@ class ChatViewModel extends BaseViewModel {
     RagService? ragService,
     ChatService? chatService,
     ChatSourceService? chatSourceService,
+    ChatTierResolver? tierResolver,
+    ByokKeyStore? byokKeyStore,
+    OnDeviceModelService? onDeviceModelService,
+    EmbeddingService? embeddingService,
+    RetrievalDepth Function()? retrievalDepthProvider,
     String? Function()? currentUserIdProvider,
     Logger? logger,
   }) : _ragService = ragService ?? ServiceLocator().ragService,
        _chatService = chatService ?? ServiceLocator().chatService,
        _chatSourceService = chatSourceService ?? ServiceLocator().chatSourceService,
+       _tierResolver = tierResolver ?? ServiceLocator().chatTierResolver,
+       _byokKeyStore = byokKeyStore ?? ServiceLocator().byokKeyStore,
+       _onDeviceModelService = onDeviceModelService ?? ServiceLocator().onDeviceModelService,
+       _embeddingService = embeddingService ?? ServiceLocator().embeddingService,
+       _retrievalDepthProvider = retrievalDepthProvider,
        _currentUserIdProvider = currentUserIdProvider ?? (() => ServiceLocator().googleDriveService.currentUser?.id),
-       _logger = logger ?? Logger();
+       _logger = logger ?? Logger() {
+    _tierResolver.addListener(_onTierChanged);
+  }
+
+  void _onTierChanged() => notifyListeners();
+
+  @override
+  void dispose() {
+    _tierResolver.removeListener(_onTierChanged);
+    super.dispose();
+  }
 
   String? get _currentUserId => _currentUserIdProvider();
-
-  // ═══════════════════════════════════════════════════════════════════════════
-  //  State
-  // ═══════════════════════════════════════════════════════════════════════════
 
   /// In-memory message list for the UI (includes transient loading states).
   final List<ChatMessage> _messages = [];
@@ -64,8 +78,10 @@ class ChatViewModel extends BaseViewModel {
   ChatThread? _currentThread;
 
   bool _isProcessing = false;
+  bool _isDownloadingModel = false;
+  double _modelDownloadProgress = 0.0;
+  String? _modelDownloadError;
 
-  /// Suggested questions shown when the chat is empty.
   static const List<String> suggestedQuestions = [
     'What have I been writing about this week?',
     'What activities made me happiest recently?',
@@ -73,19 +89,43 @@ class ChatViewModel extends BaseViewModel {
     'What goals have I mentioned in my notes?',
   ];
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  //  Public getters
-  // ═══════════════════════════════════════════════════════════════════════════
-
   List<ChatMessage> get messages => List.unmodifiable(_messages);
   bool get isProcessing => _isProcessing;
   bool get isAvailable => _ragService.isAvailable;
   bool get hasMessages => _messages.isNotEmpty;
   ChatThread? get currentThread => _currentThread;
+  bool get hasByokKey => _byokKeyStore.hasKey;
+  bool get isOnDeviceModelReady => _onDeviceModelService.isReady;
+  bool get isEmbeddingAvailable => _embeddingService.isAvailable;
+  String get onDeviceModelSizeLabel => OnDeviceModelService.approxSizeLabel;
+  bool get isDownloadingModel => _isDownloadingModel;
+  double get modelDownloadProgress => _modelDownloadProgress;
+  String? get modelDownloadError => _modelDownloadError;
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  //  Thread management
-  // ═══════════════════════════════════════════════════════════════════════════
+  Future<void> downloadOnDeviceModel() async {
+    if (_isDownloadingModel) return;
+    _isDownloadingModel = true;
+    _modelDownloadProgress = 0.0;
+    _modelDownloadError = null;
+    notifyListeners();
+    StreamSubscription<DownloadProgress>? sub;
+    try {
+      sub = _onDeviceModelService.progressStream.listen((p) {
+        _modelDownloadProgress = p.fraction;
+        notifyListeners();
+      });
+      final paths = await _onDeviceModelService.ensureReady();
+      await _embeddingService.activateOnnx(paths);
+    } catch (e) {
+      _modelDownloadError = '$e';
+    } finally {
+      await sub?.cancel();
+      _isDownloadingModel = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> switchToOnDevice() => _tierResolver.setPreferredEngine(ChatEngine.onDevice);
 
   /// Load an existing thread and restore its messages into the UI.
   Future<void> loadThread(ChatThread thread) async {
@@ -123,10 +163,6 @@ class ChatViewModel extends BaseViewModel {
     _logger.i('Created new chat thread: ${_currentThread!.id}');
     return _currentThread!;
   }
-
-  // ═══════════════════════════════════════════════════════════════════════════
-  //  Send message (with auto-save)
-  // ═══════════════════════════════════════════════════════════════════════════
 
   /// Send a user question, persist it, stream the AI response, and persist that too.
   Future<void> sendMessage(String question) async {
@@ -174,21 +210,21 @@ class ChatViewModel extends BaseViewModel {
       await for (final chunk in _ragService.queryStream(
         trimmed,
         priorTurns: priorTurns,
-        depth: ServiceLocator().activeRetrievalDepth,
+        depth: _retrievalDepthProvider?.call() ?? RetrievalDepth.forTier(_tierResolver.resolveTier()),
       )) {
         buffer.write(chunk);
         _updateMessage(aiMessageId, content: buffer.toString());
       }
 
       final debugNotes = await _ragService.getSourceDebugNotes(trimmed, priorTurns: priorTurns);
-      _logSourceDebug(debugNotes);
+      ChatMessageMapper.logSourceDebug(_logger, debugNotes);
       final sourceNotes = _chatSourceService.buildSourceNotes(debugNotes, _currentThread?.noteId);
       sources = sourceNotes;
       _updateMessage(aiMessageId, content: buffer.toString(), sourceNotes: sourceNotes, isLoading: false);
 
       _logger.i('Chat response complete: ${buffer.length} chars, ${sourceNotes.length} sources');
     } on RagQueryException catch (e) {
-      isError = _shouldMarkRagMessageAsError(e.message);
+      isError = ChatMessageMapper.shouldMarkRagMessageAsError(e.message);
       buffer.clear();
       buffer.write(e.message);
       _updateMessage(aiMessageId, content: e.message, isLoading: false, isError: isError);
@@ -213,10 +249,6 @@ class ChatViewModel extends BaseViewModel {
     notifyListeners();
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  //  Clear / delete
-  // ═══════════════════════════════════════════════════════════════════════════
-
   /// Clear the current conversation and start fresh.
   /// The old thread remains in history (accessible from the drawer).
   void clearConversation() {
@@ -239,18 +271,8 @@ class ChatViewModel extends BaseViewModel {
     notifyListeners();
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  //  Helpers
-  // ═══════════════════════════════════════════════════════════════════════════
-
-  /// Convert a persisted [ChatMessageEntity] to a UI [ChatMessage].
-  ChatMessage _entityToUiMessage(ChatMessageEntity entity) => ChatMessage(
-    id: entity.id.toString(),
-    content: entity.content,
-    isUser: entity.role == 'user',
-    timestamp: entity.createdAt,
-    sourceNotes: _chatSourceService.resolveSourceNotes(entity, _currentThread?.noteId),
-  );
+  ChatMessage _entityToUiMessage(ChatMessageEntity entity) =>
+      ChatMessageMapper.entityToUiMessage(entity, _chatSourceService, _currentThread?.noteId);
 
   void _updateMessage(String id, {String? content, List<ChatSourceNote>? sourceNotes, bool? isLoading, bool? isError}) {
     final index = _messages.indexWhere((m) => m.id == id);
@@ -266,23 +288,4 @@ class ChatViewModel extends BaseViewModel {
   }
 
   String _generateId() => DateTime.now().microsecondsSinceEpoch.toString();
-
-  void _logSourceDebug(List<Note> notes) {
-    if (notes.isEmpty) {
-      _logger.d('Source debug: no notes resolved');
-      return;
-    }
-
-    final metadata = notes.map((n) => 'id=${n.id}(len=${n.contentJson.length})').join(', ');
-    _logger.d('Source debug: resolved ${notes.length} note(s) [$metadata]');
-  }
-
-  bool _shouldMarkRagMessageAsError(String message) {
-    final normalized = message.toLowerCase();
-    if (normalized.contains('authentication failed')) return true;
-    if (normalized.contains('quota exceeded')) return true;
-    if (normalized.contains('unable to process')) return true;
-    if (normalized.contains('something went wrong')) return true;
-    return false;
-  }
 }

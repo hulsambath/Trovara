@@ -6,6 +6,7 @@ import 'package:trovara/views/notes/note/note_view.dart';
 import 'package:trovara/views/pro/paywall_view.dart';
 import 'package:trovara/views/search/search_view.dart';
 import 'package:trovara/views/setting/advanced/advanced_setting_view.dart';
+import 'package:trovara/views/setting/ai/ai_settings_view.dart';
 import 'package:trovara/views/trash/trash_view.dart';
 
 class AppRouter {
@@ -57,6 +58,12 @@ class AppRouter {
         name: 'settings-advanced',
         pageBuilder: (context, state) =>
             MaterialPage(key: state.pageKey, restorationId: 'settings-advanced', child: const AdvancedSettingView()),
+      ),
+      GoRoute(
+        path: '/settings/ai',
+        name: 'settings-ai',
+        pageBuilder: (context, state) =>
+            MaterialPage(key: state.pageKey, restorationId: 'settings-ai', child: const AiSettingsView()),
       ),
       GoRoute(
         path: '/pro/paywall',
