@@ -28,6 +28,9 @@ class _FakeBilling implements IBillingService {
 
   @override
   Future<BillingResult> restorePurchases() async => next;
+
+  @override
+  void setEntitlementUpdateHandler(EntitlementUpdateCallback? handler) {}
 }
 
 void main() {

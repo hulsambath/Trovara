@@ -15,6 +15,27 @@ abstract class MethodChannelBillingBase implements IBillingService {
   final String _platformLabel;
   final MethodChannel _channel;
   final Logger _log;
+  EntitlementUpdateCallback? _entitlementHandler;
+
+  @override
+  void setEntitlementUpdateHandler(EntitlementUpdateCallback? handler) {
+    _entitlementHandler = handler;
+    _channel.setMethodCallHandler(handler == null ? null : _handleIncomingCall);
+  }
+
+  Future<dynamic> _handleIncomingCall(MethodCall call) async {
+    if (call.method != 'onEntitlementUpdated') {
+      throw MissingPluginException('No implementation found for method ${call.method}');
+    }
+    final args = call.arguments as Map<dynamic, dynamic>?;
+    final productId = args?['productId'] as String?;
+    final status = args?['status'] as String?;
+    if (productId == null || (status != 'unlocked' && status != 'locked')) {
+      return false;
+    }
+    await _entitlementHandler?.call(productId, status == 'unlocked');
+    return true;
+  }
 
   @override
   Future<bool> isAvailable() async {

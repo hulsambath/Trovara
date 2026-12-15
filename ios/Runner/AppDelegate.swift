@@ -15,12 +15,12 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    let handler = StoreKitBillingHandler()
-    billingHandler = handler
     let channel = FlutterMethodChannel(
       name: StoreKitBillingHandler.channelName,
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
     )
+    let handler = StoreKitBillingHandler(channel: channel)
+    billingHandler = handler
     channel.setMethodCallHandler(handler.handle)
   }
 }
@@ -29,13 +29,16 @@ private final class StoreKitBillingHandler {
   static let channelName = "trovara/billing"
   private static let proProductId = "trovara_pro"
 
+  private let channel: FlutterMethodChannel
   private var updatesTask: Task<Void, Never>?
 
-  init() {
-    updatesTask = Task.detached {
+  init(channel: FlutterMethodChannel) {
+    self.channel = channel
+    updatesTask = Task.detached { [weak self] in
       for await verification in Transaction.updates {
+        guard let self else { break }
         if case .verified(let transaction) = verification {
-          await transaction.finish()
+          await self.handleUpdatedTransaction(transaction)
         }
       }
     }
@@ -70,6 +73,34 @@ private final class StoreKitBillingHandler {
 
     default:
       result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func handleUpdatedTransaction(_ transaction: Transaction) async {
+    guard transaction.productID == Self.proProductId else {
+      await transaction.finish()
+      return
+    }
+    let status = transaction.revocationDate == nil ? "unlocked" : "locked"
+    let delivered = await deliverEntitlementToDart(productId: transaction.productID, status: status)
+    if delivered {
+      await transaction.finish()
+    }
+  }
+
+  @MainActor
+  private func deliverEntitlementToDart(productId: String, status: String) async -> Bool {
+    await withCheckedContinuation { continuation in
+      channel.invokeMethod(
+        "onEntitlementUpdated",
+        arguments: ["productId": productId, "status": status]
+      ) { response in
+        if response is FlutterError || (response as? NSObject) === FlutterMethodNotImplemented {
+          continuation.resume(returning: false)
+        } else {
+          continuation.resume(returning: true)
+        }
+      }
     }
   }
 

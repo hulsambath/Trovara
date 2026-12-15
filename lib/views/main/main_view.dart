@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:trovara/core/base/view_model_provider.dart';
+import 'package:trovara/core/di/service_locator.dart';
 import 'package:trovara/views/chat/chat_view.dart';
 import 'package:trovara/views/insights/insights_view.dart';
 import 'package:trovara/views/notes/notes_view.dart';
@@ -20,7 +21,7 @@ class MainView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ViewModelProvider<MainViewModel>(
-    create: (context) => MainViewModel(),
+    create: (context) => MainViewModel(proAccess: ServiceLocator().proAccessService),
     root: true,
     builder: (context, viewModel, child) => _MainContent(viewModel),
   );

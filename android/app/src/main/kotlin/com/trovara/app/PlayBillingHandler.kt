@@ -21,6 +21,7 @@ import io.flutter.plugin.common.MethodChannel
  */
 class PlayBillingHandler(
     private val activity: Activity,
+    private val channel: MethodChannel,
 ) : MethodChannel.MethodCallHandler, PurchasesUpdatedListener {
 
     companion object {
@@ -169,8 +170,12 @@ class PlayBillingHandler(
                     if (activePro == null) {
                         result.error("NOT_FOUND", "No active Pro purchase found", null)
                     } else {
-                        acknowledgeIfNeeded(activePro) {
-                            result.success("success")
+                        acknowledgeIfNeeded(activePro) { ackError ->
+                            if (ackError == null) {
+                                result.success("success")
+                            } else {
+                                deliverAcknowledgeError(ackError, result)
+                            }
                         }
                     }
                 }
@@ -182,35 +187,66 @@ class PlayBillingHandler(
         mainHandler.post {
             val pending = pendingPurchaseResult
             pendingPurchaseResult = null
-            if (pending == null) return@post
 
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK && purchases != null) {
-                val purchased = purchases.firstOrNull { it.purchaseState == Purchase.PurchaseState.PURCHASED }
+                val purchased = purchases.firstOrNull {
+                    it.purchaseState == Purchase.PurchaseState.PURCHASED &&
+                        it.products.contains(PRO_PRODUCT_ID)
+                }
                 if (purchased != null) {
-                    acknowledgeIfNeeded(purchased) {
-                        pending.success("success")
+                    acknowledgeIfNeeded(purchased) { ackError ->
+                        if (ackError == null) {
+                            if (pending != null) {
+                                pending.success("success")
+                            } else {
+                                channel.invokeMethod(
+                                    "onEntitlementUpdated",
+                                    mapOf("productId" to PRO_PRODUCT_ID, "status" to "unlocked"),
+                                )
+                            }
+                        } else {
+                            deliverAcknowledgeError(ackError, pending)
+                        }
                     }
                 } else {
-                    pending.error("PURCHASE_PENDING", "Purchase is pending approval", null)
+                    pending?.error("PURCHASE_PENDING", "Purchase is pending approval", null)
                 }
                 return@post
             }
 
-            deliverBillingCode(billingResult, pending)
+            if (pending != null) {
+                deliverBillingCode(billingResult, pending)
+            }
         }
     }
 
-    private fun acknowledgeIfNeeded(purchase: Purchase, onDone: () -> Unit) {
+    private fun acknowledgeIfNeeded(purchase: Purchase, onResult: (BillingResult?) -> Unit) {
         if (purchase.isAcknowledged) {
-            onDone()
+            onResult(null)
             return
         }
         val params = AcknowledgePurchaseParams.newBuilder()
             .setPurchaseToken(purchase.purchaseToken)
             .build()
-        billingClient.acknowledgePurchase(params) {
-            mainHandler.post { onDone() }
+        billingClient.acknowledgePurchase(params) { ackResult ->
+            mainHandler.post {
+                if (ackResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                    onResult(null)
+                } else {
+                    onResult(ackResult)
+                }
+            }
         }
+    }
+
+    private fun deliverAcknowledgeError(ackResult: BillingResult, result: MethodChannel.Result?) {
+        result?.error(
+            "ACKNOWLEDGE_FAILED_${ackResult.responseCode}",
+            ackResult.debugMessage.ifBlank {
+                "Failed to acknowledge purchase (${ackResult.responseCode})"
+            },
+            null,
+        )
     }
 
     private fun deliverBillingCode(billingResult: BillingResult, result: MethodChannel.Result?) {

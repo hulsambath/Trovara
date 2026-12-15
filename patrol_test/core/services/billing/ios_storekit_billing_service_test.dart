@@ -75,4 +75,26 @@ void main() {
     expect(await service.launchPurchaseFlow('trovara_pro'), isA<BillingUnavailable>());
     expect(await service.restorePurchases(), isA<BillingUnavailable>());
   });
+
+  patrolTest('forwards onEntitlementUpdated channel calls to registered handler', ($) async {
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final service = IosStorekitBillingService();
+    String? receivedProduct;
+    bool? receivedUnlocked;
+    service.setEntitlementUpdateHandler((productId, isUnlocked) async {
+      receivedProduct = productId;
+      receivedUnlocked = isUnlocked;
+    });
+    addTearDown(() => service.setEntitlementUpdateHandler(null));
+
+    final callBytes = const StandardMethodCodec().encodeMethodCall(
+      const MethodCall('onEntitlementUpdated', {'productId': 'trovara_pro', 'status': 'unlocked'}),
+    );
+    final replyBytes = await messenger.handlePlatformMessage(channel.name, callBytes, (_) {});
+    final reply = const StandardMethodCodec().decodeEnvelope(replyBytes!);
+
+    expect(reply, isTrue);
+    expect(receivedProduct, 'trovara_pro');
+    expect(receivedUnlocked, isTrue);
+  });
 }

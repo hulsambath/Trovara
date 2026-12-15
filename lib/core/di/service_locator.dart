@@ -478,6 +478,7 @@ class ServiceLocator {
     _ragService = null;
     _byokKeyStore = null;
     _secureKeyValueStore = null;
+    _proAccessService?.dispose();
     _proAccessService = null;
     _billingService = null;
     _chatTierResolver = null;

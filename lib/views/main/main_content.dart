@@ -9,7 +9,7 @@ class _MainContent extends StatefulWidget {
   State<_MainContent> createState() => _MainContentState();
 }
 
-class _MainContentState extends State<_MainContent> with SingleTickerProviderStateMixin {
+class _MainContentState extends State<_MainContent> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   int _currentIndex = 0;
   late PageController _pageController;
   late final AnimationController _iosTabFadeController;
@@ -24,12 +24,21 @@ class _MainContentState extends State<_MainContent> with SingleTickerProviderSta
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _pageController = PageController(initialPage: _currentIndex);
     _iosTabFadeController = AnimationController(vsync: this, value: 1, duration: const Duration(milliseconds: 160));
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      widget.viewModel.onAppResumed();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _iosTabFadeController.dispose();
     _pageController.dispose();
     super.dispose();

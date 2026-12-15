@@ -22,6 +22,7 @@ class _InMemorySecureStore implements SecureKeyValueStore {
 class _FakeBillingService implements IBillingService {
   bool available = true;
   BillingResult restoreResult = const BillingUnavailable();
+  EntitlementUpdateCallback? entitlementHandler;
 
   @override
   Future<bool> isAvailable() async => available;
@@ -31,6 +32,11 @@ class _FakeBillingService implements IBillingService {
 
   @override
   Future<BillingResult> restorePurchases() async => restoreResult;
+
+  @override
+  void setEntitlementUpdateHandler(EntitlementUpdateCallback? handler) {
+    entitlementHandler = handler;
+  }
 }
 
 void main() {
@@ -102,6 +108,43 @@ void main() {
 
     billing.available = false;
     expect(await service.reconcileWithBilling(), isTrue);
+  });
+
+  patrolTest('reconcileWithBilling defers unlock on acknowledgement error and retries on next call', ($) async {
+    // ignore: invalid_use_of_visible_for_testing_member - intended test-only mock setup
+    SharedPreferences.setMockInitialValues({});
+    final secureStore = _InMemorySecureStore();
+    final billing = _FakeBillingService()..restoreResult = const BillingError('Failed to acknowledge purchase (6)');
+    final service = ProAccessService(secureStore: secureStore, billingService: billing);
+    await service.initialize();
+
+    expect(await service.reconcileWithBilling(), isFalse);
+    expect(service.isProUnlocked, isFalse);
+
+    billing.restoreResult = const BillingSuccess();
+    expect(await service.reconcileWithBilling(), isTrue);
+    expect(service.isProUnlocked, isTrue);
+    expect(await secureStore.read(ProAccessService.secureEntitlementKey), 'unlocked');
+  });
+
+  patrolTest('async entitlement update callback unlocks Pro immediately and ignores other products', ($) async {
+    // ignore: invalid_use_of_visible_for_testing_member - intended test-only mock setup
+    SharedPreferences.setMockInitialValues({});
+    final secureStore = _InMemorySecureStore();
+    final billing = _FakeBillingService();
+    final service = ProAccessService(secureStore: secureStore, billingService: billing);
+    await service.initialize();
+
+    await billing.entitlementHandler?.call('unrelated_product', true);
+    expect(service.isProUnlocked, isFalse);
+
+    await billing.entitlementHandler?.call(ProAccessService.proProductId, true);
+    expect(service.isProUnlocked, isTrue);
+    expect(await secureStore.read(ProAccessService.secureEntitlementKey), 'unlocked');
+
+    await billing.entitlementHandler?.call(ProAccessService.proProductId, false);
+    expect(service.isProUnlocked, isFalse);
+    expect(await secureStore.read(ProAccessService.secureEntitlementKey), isNull);
   });
 
   patrolTest('lockPro clears secure storage across a fresh instance', ($) async {

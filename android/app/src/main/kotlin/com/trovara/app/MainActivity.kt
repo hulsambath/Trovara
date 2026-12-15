@@ -9,12 +9,13 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        val handler = PlayBillingHandler(this)
-        billingHandler = handler
-        MethodChannel(
+        val channel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             PlayBillingHandler.CHANNEL_NAME,
-        ).setMethodCallHandler(handler)
+        )
+        val handler = PlayBillingHandler(this, channel)
+        billingHandler = handler
+        channel.setMethodCallHandler(handler)
     }
 
     override fun onDestroy() {

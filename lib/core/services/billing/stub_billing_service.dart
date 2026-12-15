@@ -11,4 +11,7 @@ class StubBillingService implements IBillingService {
 
   @override
   Future<BillingResult> restorePurchases() async => const BillingUnavailable();
+
+  @override
+  void setEntitlementUpdateHandler(EntitlementUpdateCallback? handler) {}
 }

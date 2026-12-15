@@ -17,6 +17,9 @@ class ProAccessService extends ChangeNotifier {
   /// Legacy plaintext key — never trusted without billing verification.
   static const String prefsKey = 'pro_access_unlocked';
 
+  /// Product identifier for Trovara Pro in-app purchase.
+  static const String proProductId = 'trovara_pro';
+
   /// Encrypted key in [SecureKeyValueStore] for verified Pro entitlement.
   static const String secureEntitlementKey = 'pro_access_entitlement_v1';
   static const String _unlockedToken = 'unlocked';
@@ -41,6 +44,7 @@ class ProAccessService extends ChangeNotifier {
   /// [SharedPreferences] without a secure entry, it is only migrated when
   /// verified via [IBillingService.restorePurchases].
   Future<void> initialize() async {
+    _billingService?.setEntitlementUpdateHandler(_onEntitlementUpdated);
     final secureValue = await _readSecureSafely();
     if (secureValue == _unlockedToken) {
       _isProUnlocked = true;
@@ -71,6 +75,15 @@ class ProAccessService extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _onEntitlementUpdated(String productId, bool isUnlocked) async {
+    if (productId != proProductId) return;
+    if (isUnlocked) {
+      await unlockPro();
+    } else {
+      await lockPro();
+    }
+  }
+
   /// Reconciles entitlement with the platform billing service when available.
   /// Offline or unavailable billing preserves the current secure-store state.
   Future<bool> reconcileWithBilling() async {
@@ -81,8 +94,16 @@ class ProAccessService extends ChangeNotifier {
     final result = await billing.restorePurchases();
     if (result is BillingSuccess && !_isProUnlocked) {
       await unlockPro();
+    } else if (result is BillingError) {
+      _logger.w('Pro billing reconciliation deferred: ${result.message}');
     }
     return _isProUnlocked;
+  }
+
+  @override
+  void dispose() {
+    _billingService?.setEntitlementUpdateHandler(null);
+    super.dispose();
   }
 
   /// Unlock Pro tier (called after verified in-app purchase or restore).
