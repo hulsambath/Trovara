@@ -12,6 +12,7 @@ import 'package:trovara/core/di/service_locator.dart';
 import 'package:trovara/core/services/auth/google_drive_service.dart';
 import 'package:trovara/core/services/chat/chat_service.dart';
 import 'package:trovara/core/services/notes/note_service.dart';
+import 'package:trovara/core/services/pro/pro_access_service.dart';
 import 'package:trovara/core/services/sync/google_drive_sync_service.dart';
 import 'package:trovara/core/storage/google_drive_auth_storage.dart';
 import 'package:trovara/widgets/nm_loading_overlay.dart';
@@ -22,9 +23,11 @@ class SettingViewModel extends BaseViewModel {
   final NoteService _noteService = ServiceLocator().noteService;
   final ChatService _chatService = ServiceLocator().chatService;
   final GoogleDriveSyncService _syncService = ServiceLocator().googleDriveSyncService;
+  final ProAccessService _proAccessService = ServiceLocator().proAccessService;
   final Logger _logger = Logger();
 
   bool get isSignedIn => _driveService.isSignedIn;
+  bool get isProUnlocked => _proAccessService.isProUnlocked;
   String? _accountName;
   String? _accountEmail;
   String? _accountPhotoUrl;
@@ -33,7 +36,16 @@ class SettingViewModel extends BaseViewModel {
   String? get accountPhotoUrl => _accountPhotoUrl;
 
   SettingViewModel() {
+    _proAccessService.addListener(_onProAccessChanged);
     Future.microtask(() => _refreshAccount());
+  }
+
+  void _onProAccessChanged() => notifyListeners();
+
+  @override
+  void dispose() {
+    _proAccessService.removeListener(_onProAccessChanged);
+    super.dispose();
   }
 
   Future<void> _refreshAccount() async {
@@ -230,5 +242,9 @@ class SettingViewModel extends BaseViewModel {
 
   void openAdvancedSettings(BuildContext context) {
     context.push('/settings/advanced');
+  }
+
+  void openProPaywall(BuildContext context) {
+    context.push('/pro/paywall');
   }
 }

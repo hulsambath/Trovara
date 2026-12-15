@@ -23,6 +23,7 @@
   "chat": {
     "tier": {
       "free_badge": "ក្នុងឧបករណ៍",
+      "byok_badge": "BYOK",
       "pro_badge": "Pro",
       "upgrade_cta": "ដំឡើងកំណែ ដើម្បីចម្លើយប្រសើរ"
     }
@@ -37,7 +38,14 @@
       "feature_collab": "មតិយោបល់ និង version snapshots",
       "cta_purchase": "ដោះសោ Pro — $24.99",
       "cta_restore": "ស្ដារការទិញ",
-      "banner_unlock": "ដោះសោ Pro"
+      "banner_unlock": "ដោះសោ Pro",
+      "close": "បិទ",
+      "already_unlocked": "Trovara Pro ត្រូវបានបើកដំណើរការលើឧបករណ៍នេះ។"
+    },
+    "settings": {
+      "title": "Trovara Pro",
+      "locked_subtitle": "ដោះសោ Knowledge Graph, ការនាំចេញ និង AI",
+      "unlocked_subtitle": "សកម្ម — មុខងារ Pro ទាំងអស់ត្រូវបានដោះសោ"
     },
     "billing": {
       "error_cancelled": "ការទិញត្រូវបានបោះបង់។",

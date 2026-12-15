@@ -374,7 +374,7 @@ class ServiceLocator {
 
   /// Get the Pro access service instance
   ProAccessService get proAccessService {
-    _proAccessService ??= ProAccessService();
+    _proAccessService ??= ProAccessService(secureStore: secureKeyValueStore, billingService: billingService);
     return _proAccessService!;
   }
 
@@ -397,6 +397,8 @@ class ServiceLocator {
   void setSecureKeyValueStoreForTest(SecureKeyValueStore store) {
     _secureKeyValueStore = store;
     _byokKeyStore = null;
+    _proAccessService = null;
+    _chatTierResolver = null;
   }
 
   /// Free-tier bring-your-own-key store.
@@ -476,6 +478,9 @@ class ServiceLocator {
     _ragService = null;
     _byokKeyStore = null;
     _secureKeyValueStore = null;
+    _proAccessService?.dispose();
+    _proAccessService = null;
+    _billingService = null;
     _chatTierResolver = null;
   }
 }

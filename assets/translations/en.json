@@ -23,6 +23,7 @@
   "chat": {
     "tier": {
       "free_badge": "On-device",
+      "byok_badge": "BYOK",
       "pro_badge": "Pro",
       "upgrade_cta": "Upgrade for better answers"
     }
@@ -37,7 +38,14 @@
       "feature_collab": "Inline comments & version snapshots",
       "cta_purchase": "Unlock Pro — $24.99",
       "cta_restore": "Restore Purchase",
-      "banner_unlock": "Unlock Pro features"
+      "banner_unlock": "Unlock Pro features",
+      "close": "Close",
+      "already_unlocked": "Trovara Pro is active on this device."
+    },
+    "settings": {
+      "title": "Trovara Pro",
+      "locked_subtitle": "Unlock Knowledge Graph, exports & cloud AI",
+      "unlocked_subtitle": "Active — all Pro features unlocked"
     },
     "billing": {
       "error_cancelled": "Purchase cancelled.",

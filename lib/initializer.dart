@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -22,6 +23,7 @@ class Initializer {
     }
     await ThemeModeStorage.instance.initialize();
     await ServiceLocator().initialize();
+    unawaited(ServiceLocator().proAccessService.reconcileWithBilling().catchError((_) => false));
     // Initialize Google Drive session (silent restore if previously signed in)
     await ServiceLocator().googleDriveService.initialize();
     final currentUser = ServiceLocator().googleDriveService.currentUser;

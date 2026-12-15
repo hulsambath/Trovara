@@ -2,8 +2,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:trovara/core/services/billing/i_billing_service.dart';
 import 'package:trovara/core/services/pro/pro_access_service.dart';
+import 'package:trovara/core/storage/secure_key_value_store.dart';
 import 'package:trovara/views/pro/paywall_view_model.dart';
 import '../../core/test_support.dart';
+
+class _InMemorySecureStore implements SecureKeyValueStore {
+  final Map<String, String> _data = {};
+  @override
+  Future<String?> read(String key) async => _data[key];
+  @override
+  Future<void> write(String key, String value) async => _data[key] = value;
+  @override
+  Future<void> delete(String key) async => _data.remove(key);
+}
 
 class _FakeBilling implements IBillingService {
   BillingResult next = const BillingSuccess();
@@ -17,6 +28,9 @@ class _FakeBilling implements IBillingService {
 
   @override
   Future<BillingResult> restorePurchases() async => next;
+
+  @override
+  void setEntitlementUpdateHandler(EntitlementUpdateCallback? handler) {}
 }
 
 void main() {
@@ -28,7 +42,7 @@ void main() {
     // ignore: invalid_use_of_visible_for_testing_member - intended test-only mock setup
     SharedPreferences.setMockInitialValues({});
     billing = _FakeBilling();
-    proAccess = ProAccessService();
+    proAccess = ProAccessService(secureStore: _InMemorySecureStore());
     vm = PaywallViewModel(billing: billing, proAccess: proAccess);
   });
 

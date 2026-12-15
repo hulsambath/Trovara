@@ -9,7 +9,7 @@ class _MainContent extends StatefulWidget {
   State<_MainContent> createState() => _MainContentState();
 }
 
-class _MainContentState extends State<_MainContent> with SingleTickerProviderStateMixin {
+class _MainContentState extends State<_MainContent> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   int _currentIndex = 0;
   late PageController _pageController;
   late final AnimationController _iosTabFadeController;
@@ -24,12 +24,21 @@ class _MainContentState extends State<_MainContent> with SingleTickerProviderSta
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _pageController = PageController(initialPage: _currentIndex);
     _iosTabFadeController = AnimationController(vsync: this, value: 1, duration: const Duration(milliseconds: 160));
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      widget.viewModel.onAppResumed();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _iosTabFadeController.dispose();
     _pageController.dispose();
     super.dispose();
@@ -97,17 +106,10 @@ class _MainContentState extends State<_MainContent> with SingleTickerProviderSta
   }
 
   Widget _buildAndroid(BuildContext context) => Scaffold(
-    body: Column(
+    body: Stack(
       children: [
-        _UnlockProBanner(isProUnlocked: widget.viewModel.isProUnlocked, onTap: () => context.push('/pro/paywall')),
-        Expanded(
-          child: Stack(
-            children: [
-              PageView(controller: _pageController, onPageChanged: _onPageChanged, children: _pages),
-              const Positioned(bottom: 0, left: 0, right: 0, child: ConnectivityStatus()),
-            ],
-          ),
-        ),
+        PageView(controller: _pageController, onPageChanged: _onPageChanged, children: _pages),
+        const Positioned(bottom: 0, left: 0, right: 0, child: ConnectivityStatus()),
       ],
     ),
     bottomNavigationBar: BottomNavigationBar(
@@ -143,12 +145,7 @@ class _MainContentState extends State<_MainContent> with SingleTickerProviderSta
 
     return CupertinoPageScaffold(
       resizeToAvoidBottomInset: false,
-      child: Column(
-        children: [
-          _UnlockProBanner(isProUnlocked: widget.viewModel.isProUnlocked, onTap: () => context.push('/pro/paywall')),
-          Expanded(child: _buildIOSStack(isKeyboardVisible: isKeyboardVisible)),
-        ],
-      ),
+      child: _buildIOSStack(isKeyboardVisible: isKeyboardVisible),
     );
   }
 

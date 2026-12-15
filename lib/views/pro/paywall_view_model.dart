@@ -19,6 +19,7 @@ class PaywallViewModel extends BaseViewModel {
 
   bool get isLoading => _isLoading;
   bool get isPurchased => _isPurchased;
+  bool get isAlreadyPro => _proAccess.isProUnlocked;
   String? get errorKey => _errorKey;
   Map<String, String>? get errorArgs => _errorArgs;
 

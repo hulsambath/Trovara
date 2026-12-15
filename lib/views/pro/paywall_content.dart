@@ -33,7 +33,18 @@ class _PaywallContentState extends State<_PaywallContent> {
     final viewModel = widget.viewModel;
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(key: const ValueKey('paywall-appbar'), title: Text(tr('pro.paywall.title'))),
+      appBar: AppBar(
+        key: const ValueKey('paywall-appbar'),
+        leading: IconButton(
+          key: const ValueKey('paywall-close-button'),
+          icon: const Icon(LucideIcons.x),
+          onPressed: () {
+            if (context.canPop()) context.pop();
+          },
+          tooltip: tr('pro.paywall.close'),
+        ),
+        title: Text(tr('pro.paywall.title')),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
@@ -44,20 +55,43 @@ class _PaywallContentState extends State<_PaywallContent> {
           const _FeatureBullet(icon: LucideIcons.graduationCap, labelKey: 'pro.paywall.feature_student'),
           const _FeatureBullet(icon: LucideIcons.messageSquare, labelKey: 'pro.paywall.feature_collab'),
           const SizedBox(height: 32),
-          FilledButton(
-            key: const ValueKey('paywall-purchase-button'),
-            onPressed: viewModel.isLoading ? null : viewModel.initiatePurchase,
-            child: viewModel.isLoading
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : Text(tr('pro.paywall.cta_purchase')),
-          ),
-          const SizedBox(height: 8),
-          Center(child: Text(tr('pro.paywall.subtitle'), style: theme.textTheme.bodySmall)),
-          TextButton(
-            key: const ValueKey('paywall-restore-button'),
-            onPressed: viewModel.isLoading ? null : viewModel.restorePurchase,
-            child: Text(tr('pro.paywall.cta_restore')),
-          ),
+          if (viewModel.isAlreadyPro && !viewModel.isPurchased)
+            Container(
+              key: const ValueKey('paywall-active-banner'),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Icon(LucideIcons.circleCheck, color: theme.colorScheme.onPrimaryContainer),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      tr('pro.paywall.already_unlocked'),
+                      style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onPrimaryContainer),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else ...[
+            FilledButton(
+              key: const ValueKey('paywall-purchase-button'),
+              onPressed: viewModel.isLoading ? null : viewModel.initiatePurchase,
+              child: viewModel.isLoading
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Text(tr('pro.paywall.cta_purchase')),
+            ),
+            const SizedBox(height: 8),
+            Center(child: Text(tr('pro.paywall.subtitle'), style: theme.textTheme.bodySmall)),
+            TextButton(
+              key: const ValueKey('paywall-restore-button'),
+              onPressed: viewModel.isLoading ? null : viewModel.restorePurchase,
+              child: Text(tr('pro.paywall.cta_restore')),
+            ),
+          ],
           if (viewModel.errorKey != null) ...[
             const SizedBox(height: 16),
             Text(

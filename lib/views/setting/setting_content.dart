@@ -67,6 +67,10 @@ class _SettingContent extends StatelessWidget {
           ),
         const SizedBox(height: 16),
 
+        // ── Trovara Pro ───────────────────────────────────────────────────────
+        _ProSettingsCard(isProUnlocked: viewModel.isProUnlocked, onTap: () => viewModel.openProPaywall(context)),
+        const SizedBox(height: 16),
+
         // ── Appearance ────────────────────────────────────────────────────────
         _buildSectionLabel(context, 'Appearance'),
         const SizedBox(height: 8),

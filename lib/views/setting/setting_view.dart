@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -11,6 +12,7 @@ import 'package:trovara/widgets/trovara_card.dart';
 import 'setting_view_model.dart';
 
 part 'setting_content.dart';
+part 'widgets/pro_settings_card.dart';
 
 class SettingView extends StatelessWidget {
   const SettingView({super.key});
