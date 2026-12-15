@@ -3,6 +3,7 @@ import 'package:trovara/core/base/base_view_model.dart';
 import 'package:trovara/core/di/service_locator.dart';
 import 'package:trovara/core/services/auth/google_drive_service.dart';
 import 'package:trovara/core/services/notes/note_service.dart';
+import 'package:trovara/core/services/notes/text_parser_service.dart';
 import 'package:trovara/models/note.dart';
 
 class TrashViewModel extends BaseViewModel {
@@ -11,11 +12,15 @@ class TrashViewModel extends BaseViewModel {
   final Logger _logger = Logger();
 
   List<Note> _deletedNotes = [];
+  final Map<int, ({String preview, String full})> _previewCache = {};
   bool _isLoading = true;
   bool _isDisposed = false;
 
   List<Note> get deletedNotes => _deletedNotes;
   bool get isLoading => _isLoading;
+
+  String previewFor(Note note) => _previewCache[note.id]?.preview ?? '';
+  String fullTextFor(Note note) => _previewCache[note.id]?.full ?? '';
 
   TrashViewModel() {
     Future.microtask(() => _initialize());
@@ -56,6 +61,16 @@ class TrashViewModel extends BaseViewModel {
         final bDate = b.deletedAt ?? b.updatedAt;
         return bDate.compareTo(aDate);
       });
+    _previewCache.clear();
+    for (final note in _deletedNotes) {
+      if (note.contentJson.isEmpty) {
+        _previewCache[note.id] = (preview: '', full: '');
+        continue;
+      }
+      final full = TextParserService.parseQuillContent(note.contentJson);
+      final preview = full.length > 150 ? '${full.substring(0, 150)}...' : full;
+      _previewCache[note.id] = (preview: preview, full: full);
+    }
     notifyListeners();
   }
 

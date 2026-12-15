@@ -16,8 +16,18 @@ abstract class IEmbeddingRepository {
   /// Get all embedding chunks for a specific note.
   List<NoteEmbedding> getEmbeddingsByNoteId(int noteId);
 
-  /// Get all stored embeddings (used for brute-force vector search).
+  /// Get all stored embeddings (used for brute-force fallback and lexical search).
   List<NoteEmbedding> getAllEmbeddings();
+
+  /// Native HNSW nearest-neighbor search returning `(embedding, cosineSimilarity)`
+  /// pairs sorted by descending similarity, or `null` if HNSW is unavailable
+  /// for [queryVector.length] or unsupported by this repository.
+  List<({NoteEmbedding embedding, double score})>? searchNearestNeighbors(
+    List<double> queryVector, {
+    int maxResults = 50,
+    Set<int>? allowedNoteIds,
+    Set<int>? excludeNoteIds,
+  });
 
   /// Delete all embeddings for a specific note.
   Future<void> deleteByNoteId(int noteId);

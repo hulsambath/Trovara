@@ -116,7 +116,14 @@ class _TrashContent extends StatelessWidget {
               return false;
             }
           },
-          child: NoteCard(note: note, onTap: () {}, onLongPress: () {}, onToggleFavorite: () {}),
+          child: NoteCard(
+            note: note,
+            previewText: viewModel.previewFor(note),
+            fullPlainText: viewModel.fullTextFor(note),
+            onTap: () {},
+            onLongPress: () {},
+            onToggleFavorite: () {},
+          ),
         );
       },
     );

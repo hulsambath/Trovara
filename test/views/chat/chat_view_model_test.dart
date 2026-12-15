@@ -42,6 +42,13 @@ class _StubEmbeddingRepo implements IEmbeddingRepository {
   @override
   List<NoteEmbedding> getAllEmbeddings() => [];
   @override
+  List<({NoteEmbedding embedding, double score})>? searchNearestNeighbors(
+    List<double> queryVector, {
+    int maxResults = 50,
+    Set<int>? allowedNoteIds,
+    Set<int>? excludeNoteIds,
+  }) => null;
+  @override
   Future<void> deleteByNoteId(int noteId) async {}
   @override
   Future<void> deleteAll() async {}
@@ -304,9 +311,26 @@ class _FakeRagService extends RagService {
     double minScore = 0.3,
     int maxNotes = 5,
     RetrievalDepth depth = RetrievalDepth.free,
+    void Function(List<ScoredEmbedding> chunks, List<Note> sourceNotes)? onRetrievalComplete,
   }) {
     lastQuery = userQuestion;
     lastPriorTurns = priorTurns;
+    if (_onGetSourceNotes != null) {
+      // Allow tests that override source notes to surface them on the single pass.
+      return (() async* {
+        final notes = await _onGetSourceNotes(userQuestion);
+        onRetrievalComplete?.call(const [], notes);
+        if (_onQueryStream != null) {
+          yield* _onQueryStream(userQuestion);
+        } else {
+          yield* Stream.fromIterable(['Hello ', 'world']);
+        }
+      })();
+    }
+    onRetrievalComplete?.call(const [], [
+      Note(id: 1, title: 'Note A', contentJson: '[{"insert":"\\n"}]'),
+      Note(id: 2, title: 'Note B', contentJson: '[{"insert":"\\n"}]'),
+    ]);
     if (_onQueryStream != null) return _onQueryStream(userQuestion);
     return Stream.fromIterable(['Hello ', 'world']);
   }
@@ -331,6 +355,47 @@ class _FakeRagService extends RagService {
 // ═══════════════════════════════════════════════════════════════════════════
 //  Tests
 // ═══════════════════════════════════════════════════════════════════════════
+
+class _SpyRagService extends _FakeRagService {
+  final _FakeRagService _inner;
+  final void Function() onDebugNotesCalled;
+
+  _SpyRagService(this._inner, {required this.onDebugNotesCalled});
+
+  @override
+  bool get isAvailable => _inner.isAvailable;
+
+  @override
+  Stream<String> queryStream(
+    String userQuestion, {
+    List<RagChatTurn> priorTurns = const [],
+    int searchTopK = 10,
+    double minScore = 0.3,
+    int maxNotes = 5,
+    RetrievalDepth depth = RetrievalDepth.free,
+    void Function(List<ScoredEmbedding> chunks, List<Note> sourceNotes)? onRetrievalComplete,
+  }) => _inner.queryStream(
+    userQuestion,
+    priorTurns: priorTurns,
+    searchTopK: searchTopK,
+    minScore: minScore,
+    maxNotes: maxNotes,
+    depth: depth,
+    onRetrievalComplete: onRetrievalComplete,
+  );
+
+  @override
+  Future<List<Note>> getSourceDebugNotes(
+    String userQuestion, {
+    List<RagChatTurn> priorTurns = const [],
+    int searchTopK = 10,
+    double minScore = 0.3,
+    int maxNotes = 5,
+  }) {
+    onDebugNotesCalled();
+    return Future.value(const []);
+  }
+}
 
 void main() {
   // ─────────────────────────────────────────────────────────────────────────
@@ -638,6 +703,29 @@ void main() {
 
       await scopedVm.loadThread(foreignThread);
       expect(scopedVm.currentThread, isNull);
+    });
+
+    test('sendMessage executes single-pass retrieval without calling getSourceDebugNotes', () async {
+      var debugNotesCallCount = 0;
+      final singlePassRag = _FakeRagService(
+        onQueryStream: (_) => Stream.value('Single-pass answer'),
+        onGetSourceNotes: (_) async => [Note(id: 7, title: 'Project Atlas', contentJson: '[{"insert":"\\n"}]')],
+      );
+      // Wrap to detect any direct call to getSourceDebugNotes
+      final spyRag = _SpyRagService(singlePassRag, onDebugNotesCalled: () => debugNotesCallCount++);
+      final singlePassVm = ChatViewModel(
+        ragService: spyRag,
+        chatService: chatService,
+        chatSourceService: chatSourceService,
+        currentUserIdProvider: () => 'user-a',
+      );
+
+      await singlePassVm.sendMessage('What is Project Atlas?');
+
+      expect(debugNotesCallCount, 0);
+      final aiMsg = singlePassVm.messages.last;
+      expect(aiMsg.content, 'Single-pass answer');
+      expect(aiMsg.sourceNotes.map((s) => s.title), ['Project Atlas']);
     });
   });
 }

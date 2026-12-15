@@ -101,6 +101,14 @@ class StubEmbeddingRepository implements IEmbeddingRepository {
   List<NoteEmbedding> getAllEmbeddings() => _embeddings.values.expand((e) => e).toList();
 
   @override
+  List<({NoteEmbedding embedding, double score})>? searchNearestNeighbors(
+    List<double> queryVector, {
+    int maxResults = 50,
+    Set<int>? allowedNoteIds,
+    Set<int>? excludeNoteIds,
+  }) => null;
+
+  @override
   Future<void> initialize() async {}
 
   @override

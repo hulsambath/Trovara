@@ -175,6 +175,13 @@ class StubEmbeddingRepository implements IEmbeddingRepository {
   @override
   List<NoteEmbedding> getAllEmbeddings() => List.unmodifiable(_embeddings);
   @override
+  List<({NoteEmbedding embedding, double score})>? searchNearestNeighbors(
+    List<double> queryVector, {
+    int maxResults = 50,
+    Set<int>? allowedNoteIds,
+    Set<int>? excludeNoteIds,
+  }) => null;
+  @override
   Future<void> deleteByNoteId(int noteId) async => _embeddings.removeWhere((e) => e.noteId == noteId);
   @override
   Future<void> deleteAll() async => _embeddings.clear();
@@ -779,6 +786,40 @@ void main() {
       final chunks = await service.queryStream('test').toList();
       expect(chunks.length, equals(1));
       expect(chunks.first, contains('something went wrong'));
+    });
+
+    patrolTest('invokes onRetrievalComplete with fused chunks and source notes in a single pass', ($) async {
+      final note = _makeNote(id: 1, title: 'Atlas Launch');
+      noteRepo.seed([note]);
+      embeddingRepo.seed([
+        _makeEmbedding(noteId: 1, vector: [0.5, 0.5, 0.5], chunkText: 'PRJ-409 launch on 2026-12-15'),
+      ]);
+
+      final (:service, llm: _, rewrite: _, expand: _) = _buildRagService(
+        noteRepo: noteRepo,
+        folderRepo: folderRepo,
+        embeddingRepo: embeddingRepo,
+        queryVector: [0.5, 0.5, 0.5],
+        llmResponse: 'Answer here',
+      );
+
+      List<ScoredEmbedding>? capturedChunks;
+      List<Note>? capturedNotes;
+      final chunks = await service
+          .queryStream(
+            'PRJ-409',
+            onRetrievalComplete: (c, n) {
+              capturedChunks = c;
+              capturedNotes = n;
+            },
+          )
+          .toList();
+
+      expect(chunks.join().trim(), equals('Answer here'));
+      expect(capturedChunks, isNotNull);
+      expect(capturedChunks, hasLength(1));
+      expect(capturedNotes, isNotNull);
+      expect(capturedNotes!.map((n) => n.title), equals(['Atlas Launch']));
     });
   });
 

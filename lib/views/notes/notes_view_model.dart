@@ -6,6 +6,7 @@ import 'package:trovara/core/base/base_view_model.dart';
 import 'package:trovara/core/di/service_locator.dart';
 import 'package:trovara/core/services/auth/google_drive_service.dart';
 import 'package:trovara/core/services/notes/note_service.dart';
+import 'package:trovara/core/services/notes/text_parser_service.dart';
 import 'package:trovara/core/services/sync/google_drive_sync_service.dart';
 import 'package:trovara/models/note.dart';
 
@@ -13,12 +14,14 @@ class NotesViewModel extends BaseViewModel {
   static NotesViewModel? _instance;
   static NotesViewModel? get instance => _instance;
 
-  final NoteService _noteService = ServiceLocator().noteService;
-  final GoogleDriveSyncService _syncService = ServiceLocator().googleDriveSyncService;
-  final GoogleDriveService _driveService = ServiceLocator().googleDriveService;
+  final NoteService _noteService;
+  final GoogleDriveSyncService? _syncService;
+  final GoogleDriveService _driveService;
+  final String? Function()? _currentUserIdProvider;
   final Logger _logger = Logger();
 
   List<Note> _notes = [];
+  final Map<int, ({String preview, String full})> _previewCache = {};
   bool _isLoading = true;
   bool _isDisposed = false;
   late ScrollController _scrollController;
@@ -27,7 +30,21 @@ class NotesViewModel extends BaseViewModel {
   bool get isLoading => _isLoading;
   ScrollController get scrollController => _scrollController;
 
-  NotesViewModel() {
+  /// Pre-computed 150-char preview text for [note].
+  String previewFor(Note note) => _previewCache[note.id]?.preview ?? '';
+
+  /// Pre-computed full plain text for [note] (used when expanding a card).
+  String fullTextFor(Note note) => _previewCache[note.id]?.full ?? '';
+
+  NotesViewModel({
+    NoteService? noteService,
+    GoogleDriveSyncService? syncService,
+    GoogleDriveService? driveService,
+    String? Function()? currentUserIdProvider,
+  }) : _noteService = noteService ?? ServiceLocator().noteService,
+       _syncService = syncService,
+       _driveService = driveService ?? ServiceLocator().googleDriveService,
+       _currentUserIdProvider = currentUserIdProvider {
     _instance = this;
     _scrollController = ScrollController();
     Future.microtask(() => _initialize());
@@ -57,7 +74,8 @@ class NotesViewModel extends BaseViewModel {
     }
   }
 
-  String? get _currentUserId => _driveService.currentUser?.id;
+  String? get _currentUserId =>
+      _currentUserIdProvider != null ? _currentUserIdProvider() : _driveService.currentUser?.id;
 
   void _loadNotes() {
     if (_isDisposed) return;
@@ -65,6 +83,18 @@ class NotesViewModel extends BaseViewModel {
     // Scope by current user (or anonymous-only when signed out).
     _notes = _noteService.notesForUser(_currentUserId);
     _notes.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+    _previewCache.clear();
+    for (final note in _notes) {
+      if (note.contentJson.isEmpty) {
+        _previewCache[note.id] = (preview: '', full: '');
+        continue;
+      }
+      final full = TextParserService.parseQuillContent(note.contentJson);
+      final preview = full.length > 150 ? '${full.substring(0, 150)}...' : full;
+      _previewCache[note.id] = (preview: preview, full: full);
+    }
+
     _isLoading = false;
     notifyListeners();
   }
@@ -192,11 +222,12 @@ class NotesViewModel extends BaseViewModel {
 
   /// Syncs data with Google Drive
   Future<void> syncWithGoogleDrive(BuildContext context) async {
+    final syncService = _syncService ?? ServiceLocator().googleDriveSyncService;
     // Use the dedicated sync service with loading overlay and toast
-    final result = await _syncService.syncWithLoadingOverlay(context);
+    final result = await syncService.syncWithLoadingOverlay(context);
 
     // Show result toast
-    _syncService.showSyncResultToast(context, result);
+    syncService.showSyncResultToast(context, result);
 
     // Refresh notes after sync to show any changes
     if (result.isSuccess) {

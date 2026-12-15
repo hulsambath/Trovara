@@ -28,6 +28,14 @@ class MockEmbeddingRepository implements IEmbeddingRepository {
   List<NoteEmbedding> getAllEmbeddings() => List.unmodifiable(_embeddings);
 
   @override
+  List<({NoteEmbedding embedding, double score})>? searchNearestNeighbors(
+    List<double> queryVector, {
+    int maxResults = 50,
+    Set<int>? allowedNoteIds,
+    Set<int>? excludeNoteIds,
+  }) => null;
+
+  @override
   Future<void> deleteByNoteId(int noteId) async {
     _embeddings.removeWhere((e) => e.noteId == noteId);
   }
@@ -284,5 +292,138 @@ void main() {
         expect(scopedService.getStats().totalChunks, 0);
       });
     });
+
+    group('hybrid dense + BM25 lexical search', () {
+      patrolTest('surfaces exact project code via BM25 even when dense score is below minScore', ($) async {
+        // Orthogonal vector (cosine=0.0 < minScore=0.5), but exact lexical match for PRJ-409.
+        mockRepository.addTestEmbedding(
+          noteId: 1,
+          vector: [0.0, 1.0, 0.0],
+          chunkText: 'Sprint kickoff for PRJ-409 with Alice on 2026-12-15.',
+        );
+        mockRepository.addTestEmbedding(
+          noteId: 2,
+          vector: [0.9, 0.1, 0.0],
+          chunkText: 'General grocery shopping list and weekend errands.',
+        );
+
+        final results = service.search([1.0, 0.0, 0.0], queryText: 'PRJ-409', minScore: 0.5, topK: 5);
+
+        expect(results.map((r) => r.embedding.noteId), contains(1));
+      });
+
+      patrolTest('boosts chunk matching both dense vector and BM25 above single-signal matches', ($) async {
+        mockRepository.addTestEmbedding(
+          noteId: 1,
+          vector: [0.95, 0.05, 0.0],
+          chunkText: 'Unrelated text about cooking pasta.',
+        );
+        mockRepository.addTestEmbedding(
+          noteId: 2,
+          vector: [0.92, 0.08, 0.0],
+          chunkText: 'Quarterly review for Project Atlas on 2026-12-15.',
+        );
+
+        final results = service.search(
+          [1.0, 0.0, 0.0],
+          queryText: 'Project Atlas 2026-12-15',
+          minScore: 0.3,
+          topK: 5,
+        );
+
+        expect(results, hasLength(2));
+        expect(results.first.embedding.noteId, 2);
+      });
+
+      patrolTest('enforces allowedNoteIds isolation on both dense and BM25', ($) async {
+        mockRepository.addTestEmbedding(
+          noteId: 1,
+          vector: [1.0, 0.0, 0.0],
+          chunkText: 'Secret PRJ-999 roadmap for user A',
+        );
+        mockRepository.addTestEmbedding(
+          noteId: 2,
+          vector: [0.0, 1.0, 0.0],
+          chunkText: 'Public PRJ-999 summary for user B',
+        );
+
+        final results = service.search(
+          [1.0, 0.0, 0.0],
+          queryText: 'PRJ-999',
+          allowedNoteIds: {2},
+          minScore: 0.3,
+        );
+
+        expect(results, hasLength(1));
+        expect(results.first.embedding.noteId, 2);
+      });
+    });
+
+    group('HNSW native path & dimension guards', () {
+      patrolTest('uses searchNearestNeighbors when available and filters dimension mismatches', ($) async {
+        final hnswRepo = _HnswStubEmbeddingRepository(
+          hits: [
+            (
+              embedding: NoteEmbedding(
+                noteId: 1,
+                chunkIndex: 0,
+                chunkText: 'Mismatched 2D',
+                embeddingData: NoteEmbedding.serializeEmbedding([1.0, 0.0]),
+                modelVersion: 'm',
+                noteUpdatedAt: DateTime.now(),
+              ),
+              score: 0.99,
+            ),
+            (
+              embedding: NoteEmbedding(
+                noteId: 2,
+                chunkIndex: 0,
+                chunkText: 'Disallowed note',
+                embeddingData: NoteEmbedding.serializeEmbedding([1.0, 0.0, 0.0]),
+                modelVersion: 'm',
+                noteUpdatedAt: DateTime.now(),
+              ),
+              score: 0.95,
+            ),
+            (
+              embedding: NoteEmbedding(
+                noteId: 3,
+                chunkIndex: 0,
+                chunkText: 'Valid 3D hit',
+                embeddingData: NoteEmbedding.serializeEmbedding([0.9, 0.1, 0.0]),
+                modelVersion: 'm',
+                noteUpdatedAt: DateTime.now(),
+              ),
+              score: 0.90,
+            ),
+          ],
+        );
+        final hnswService = VectorSearchService(repository: hnswRepo);
+
+        final results = hnswService.search([1.0, 0.0, 0.0], allowedNoteIds: {1, 3}, minScore: 0.5);
+
+        expect(hnswRepo.hnswCalled, isTrue);
+        expect(results, hasLength(1));
+        expect(results.first.embedding.noteId, 3);
+      });
+    });
   });
+}
+
+class _HnswStubEmbeddingRepository extends MockEmbeddingRepository {
+  final List<({NoteEmbedding embedding, double score})> hits;
+  bool hnswCalled = false;
+
+  _HnswStubEmbeddingRepository({required this.hits});
+
+  @override
+  List<({NoteEmbedding embedding, double score})>? searchNearestNeighbors(
+    List<double> queryVector, {
+    int maxResults = 50,
+    Set<int>? allowedNoteIds,
+    Set<int>? excludeNoteIds,
+  }) {
+    hnswCalled = true;
+    return hits;
+  }
 }

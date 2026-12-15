@@ -58,6 +58,13 @@ class RagAttribution {
     }
   }
 
+  /// Resolve [fusedChunks] directly into source [Note] entities without re-running retrieval.
+  List<Note> resolveNotesFromChunks(List<ScoredEmbedding> fusedChunks, {int maxNotes = 5}) {
+    if (fusedChunks.isEmpty) return [];
+    final documents = _documentResolverService.resolve(fusedChunks, topN: maxNotes);
+    return documents.map((doc) => doc.note).toList();
+  }
+
   /// Fully-hydrated note entities used as sources, for debugging.
   Future<List<Note>> sourceDebugNotes(
     String userQuestion, {

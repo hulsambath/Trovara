@@ -156,7 +156,12 @@ class RagRetriever {
         );
       }
 
-      final ranked = _vectorSearchService.search(vec, topK: fusionPoolSizePerQuery, minScore: minScore);
+      final ranked = _vectorSearchService.search(
+        vec,
+        queryText: queries[i],
+        topK: fusionPoolSizePerQuery,
+        minScore: minScore,
+      );
       if (ranked.isNotEmpty) perQueryRankedChunks.add(ranked);
     }
 

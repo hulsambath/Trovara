@@ -17,6 +17,7 @@ import 'package:trovara/core/services/notes/note_service.dart';
 import 'package:trovara/models/chat_message.dart';
 import 'package:trovara/models/chat_source_note.dart';
 import 'package:trovara/models/chat_thread.dart';
+import 'package:trovara/models/note.dart';
 import 'package:trovara/views/chat/chat_message_mapper.dart';
 
 /// ViewModel for the Chat UI with auto-save history.
@@ -207,6 +208,7 @@ class ChatViewModel extends BaseViewModel {
     // Stream the AI response
     final buffer = StringBuffer();
     List<ChatSourceNote> sources = [];
+    List<Note> retrievedSourceNotes = const [];
     bool isError = false;
 
     try {
@@ -214,14 +216,14 @@ class ChatViewModel extends BaseViewModel {
         trimmed,
         priorTurns: priorTurns,
         depth: _retrievalDepthProvider?.call() ?? RetrievalDepth.forTier(_tierResolver.resolveTier()),
+        onRetrievalComplete: (_, notes) => retrievedSourceNotes = notes,
       )) {
         buffer.write(chunk);
         _updateMessage(aiMessageId, content: buffer.toString());
       }
 
-      final debugNotes = await _ragService.getSourceDebugNotes(trimmed, priorTurns: priorTurns);
-      ChatMessageMapper.logSourceDebug(_logger, debugNotes);
-      final sourceNotes = _chatSourceService.buildSourceNotes(debugNotes, _currentThread?.noteId);
+      ChatMessageMapper.logSourceDebug(_logger, retrievedSourceNotes);
+      final sourceNotes = _chatSourceService.buildSourceNotes(retrievedSourceNotes, _currentThread?.noteId);
       sources = sourceNotes;
       _updateMessage(aiMessageId, content: buffer.toString(), sourceNotes: sourceNotes, isLoading: false);
 

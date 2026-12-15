@@ -70,6 +70,8 @@ class _NotesContent extends StatelessWidget {
               if (index != 0) const SizedBox(height: 16),
               NoteCard(
                 note: note,
+                previewText: viewModel.previewFor(note),
+                fullPlainText: viewModel.fullTextFor(note),
                 onTap: () => viewModel.openNote(context, note),
                 onLongPress: () => viewModel.showNoteOptions(context, note),
                 onToggleFavorite: () => viewModel.toggleFavorite(note),
