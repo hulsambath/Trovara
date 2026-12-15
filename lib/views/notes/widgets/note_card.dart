@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:trovara/core/services/notes/text_parser_service.dart';
 import 'package:trovara/models/note.dart';
 import 'package:trovara/widgets/tages/activity/activity_chips.dart';
 import 'package:trovara/widgets/tages/custom/custom_tags_widget.dart';
@@ -16,12 +15,16 @@ class NoteCard extends StatefulWidget {
     required this.onTap,
     required this.onLongPress,
     required this.onToggleFavorite,
+    this.previewText = '',
+    this.fullPlainText = '',
   });
 
   final Note note;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
   final VoidCallback onToggleFavorite;
+  final String previewText;
+  final String fullPlainText;
 
   @override
   State<NoteCard> createState() => _NoteCardState();
@@ -52,7 +55,7 @@ class _NoteCardState extends State<NoteCard> {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (widget.note.contentJson.isNotEmpty) ...[
+              if (widget.fullPlainText.isNotEmpty || widget.previewText.isNotEmpty) ...[
                 IconButton(
                   icon: Icon(
                     _isExpanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
@@ -81,16 +84,16 @@ class _NoteCardState extends State<NoteCard> {
               ),
             ],
           ),
-          if (widget.note.contentJson.isNotEmpty) ...[
+          if (widget.fullPlainText.isNotEmpty || widget.previewText.isNotEmpty) ...[
             AnimatedCrossFade(
               firstChild: Text(
-                TextParserService.getPreviewText(widget.note.contentJson),
+                widget.previewText,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
               secondChild: Text(
-                TextParserService.parseQuillContent(widget.note.contentJson),
+                widget.fullPlainText,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
               ),
               crossFadeState: _isExpanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
@@ -102,41 +105,21 @@ class _NoteCardState extends State<NoteCard> {
               widget.note.timeTags.isNotEmpty ||
               widget.note.personalGrowthTags.isNotEmpty ||
               widget.note.customTagObjects.isNotEmpty) ...[
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
               children: [
-                Row(
-                  children: [
-                    if (widget.note.moodTags.isNotEmpty) ...[
-                      CompactMoodChips(selectedMoodIds: widget.note.moodTags),
-                      if (widget.note.activityTags.isNotEmpty ||
-                          widget.note.timeTags.isNotEmpty ||
-                          widget.note.personalGrowthTags.isNotEmpty ||
-                          widget.note.customTagObjects.isNotEmpty)
-                        const SizedBox(width: 8),
-                    ],
-                    if (widget.note.activityTags.isNotEmpty) ...[
-                      CompactActivityChips(selectedActivityIds: widget.note.activityTags),
-                      if (widget.note.timeTags.isNotEmpty ||
-                          widget.note.personalGrowthTags.isNotEmpty ||
-                          widget.note.customTagObjects.isNotEmpty)
-                        const SizedBox(width: 8),
-                    ],
-                    if (widget.note.timeTags.isNotEmpty) ...[
-                      CompactTimeChips(selectedTimeIds: widget.note.timeTags),
-                      if (widget.note.personalGrowthTags.isNotEmpty || widget.note.customTagObjects.isNotEmpty)
-                        const SizedBox(width: 8),
-                    ],
-                    if (widget.note.personalGrowthTags.isNotEmpty) ...[
-                      CompactPersonalGrowthChips(selectedPersonalGrowthIds: widget.note.personalGrowthTags),
-                      if (widget.note.customTagObjects.isNotEmpty) const SizedBox(width: 8),
-                    ],
-                    if (widget.note.customTagObjects.isNotEmpty)
-                      CompactCustomTagsWidget(
-                        selectedTags: widget.note.customTagObjects.map((tag) => tag.name).toList(),
-                      ),
-                  ],
-                ),
+                if (widget.note.moodTags.isNotEmpty) CompactMoodChips(selectedMoodIds: widget.note.moodTags),
+                if (widget.note.activityTags.isNotEmpty)
+                  CompactActivityChips(selectedActivityIds: widget.note.activityTags),
+                if (widget.note.timeTags.isNotEmpty) CompactTimeChips(selectedTimeIds: widget.note.timeTags),
+                if (widget.note.personalGrowthTags.isNotEmpty)
+                  CompactPersonalGrowthChips(selectedPersonalGrowthIds: widget.note.personalGrowthTags),
+                if (widget.note.customTagObjects.isNotEmpty)
+                  CompactCustomTagsWidget(
+                    selectedTags: widget.note.customTagObjects.map((tag) => tag.name).toList(),
+                    maxDisplay: 2,
+                  ),
               ],
             ),
           ],

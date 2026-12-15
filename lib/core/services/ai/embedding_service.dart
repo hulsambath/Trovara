@@ -174,11 +174,11 @@ class EmbeddingService {
           return;
         }
         await _embeddingRepository.saveEmbedding(
-          NoteEmbedding(
+          NoteEmbedding.fromVector(
             noteId: note.id,
             chunkIndex: i,
             chunkText: chunks[i],
-            embeddingData: NoteEmbedding.serializeEmbedding(vector),
+            vector: vector,
             modelVersion: modelName,
             contentSignature: signature,
             noteUpdatedAt: note.updatedAt,

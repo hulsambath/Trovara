@@ -26,8 +26,8 @@ class RagService {
   final PromptBuilderService _promptBuilderService;
   final LlmClient _llmClient;
   final LlmClient Function()? _llmClientResolver;
-  final RagRetriever _retriever;
-  final RagAttribution _attribution;
+  late final RagRetriever _retriever;
+  late final RagAttribution _attribution;
   final Logger _logger = Logger();
 
   LlmClient get _activeLlmClient => _llmClientResolver?.call() ?? _llmClient;
@@ -56,25 +56,20 @@ class RagService {
        _vectorSearchService = vectorSearchService,
        _promptBuilderService = promptBuilderService,
        _llmClient = llmClient,
-       _llmClientResolver = llmClientResolver,
-       _retriever = RagRetriever(
-         embeddingService: embeddingService,
-         vectorSearchService: vectorSearchService,
-         documentResolverService: documentResolverService,
-         queryRewriteService: queryRewriteService,
-         multiQueryExpansionService: multiQueryExpansionService,
-       ),
-       _attribution = RagAttribution(
-         retriever: RagRetriever(
-           embeddingService: embeddingService,
-           vectorSearchService: vectorSearchService,
-           documentResolverService: documentResolverService,
-           queryRewriteService: queryRewriteService,
-           multiQueryExpansionService: multiQueryExpansionService,
-         ),
-         vectorSearchService: vectorSearchService,
-         documentResolverService: documentResolverService,
-       );
+       _llmClientResolver = llmClientResolver {
+    _retriever = RagRetriever(
+      embeddingService: embeddingService,
+      vectorSearchService: vectorSearchService,
+      documentResolverService: documentResolverService,
+      queryRewriteService: queryRewriteService,
+      multiQueryExpansionService: multiQueryExpansionService,
+    );
+    _attribution = RagAttribution(
+      retriever: _retriever,
+      vectorSearchService: vectorSearchService,
+      documentResolverService: documentResolverService,
+    );
+  }
 
   /// Whether the full RAG pipeline is ready for queries.
   ///
@@ -188,18 +183,18 @@ class RagService {
 
   /// Execute a RAG query with streaming response.
   ///
-  /// Yields answer text chunks as they arrive from the LLM. Source titles and
-  /// the prompt are not available through the stream — use [getSourceTitles]
-  /// after the stream completes if needed. Yields a single error message if any
-  /// step fails.
+  /// Yields answer text chunks as they arrive from the LLM. If
+  /// [onRetrievalComplete] is provided, it is invoked once with the fused
+  /// chunks and resolved source notes from the same retrieval pass. Yields a
+  /// single error message if any step fails.
   Stream<String> queryStream(
     String userQuestion, {
     List<RagChatTurn> priorTurns = const [],
     int searchTopK = defaultSearchTopK,
     double minScore = defaultMinScore,
-    // ignore: unused_parameter
-    int maxNotes = defaultMaxNotes, // ignored (single-turn chunk-centric mode)
+    int maxNotes = defaultMaxNotes,
     RetrievalDepth depth = RetrievalDepth.free,
+    void Function(List<ScoredEmbedding> chunks, List<Note> sourceNotes)? onRetrievalComplete,
   }) async* {
     try {
       final stats = _vectorSearchService.getStats();
@@ -222,6 +217,11 @@ class RagService {
         expansionCount: depth.expansionCount,
         allowCloudRewrite: allowCloudRewrite,
       );
+
+      if (onRetrievalComplete != null) {
+        final notes = _attribution.resolveNotesFromChunks(retrieved.fusedChunks, maxNotes: maxNotes);
+        onRetrievalComplete(retrieved.fusedChunks, notes);
+      }
 
       final userPayload = _promptBuilderService.buildSingleTurnUserPayload(
         userQuery: userQuestion,

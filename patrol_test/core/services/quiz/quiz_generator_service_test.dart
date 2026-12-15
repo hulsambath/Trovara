@@ -4,6 +4,8 @@ import 'package:trovara/core/services/ai/rag_service.dart';
 import 'package:trovara/core/services/ai/retrieval_depth.dart';
 import 'package:trovara/core/services/ai/rag_chat_memory.dart';
 import 'package:trovara/core/services/ai/llm_client.dart';
+import 'package:trovara/core/services/ai/vector_search_service.dart';
+import 'package:trovara/models/note.dart';
 import 'package:trovara/models/quiz.dart';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -33,7 +35,8 @@ class StubRagService implements RagService {
       int searchTopK = RagService.defaultSearchTopK,
       double minScore = RagService.defaultMinScore,
       int maxNotes = RagService.defaultMaxNotes,
-      RetrievalDepth depth = RetrievalDepth.free}) async* {
+      RetrievalDepth depth = RetrievalDepth.free,
+      void Function(List<ScoredEmbedding> chunks, List<Note> sourceNotes)? onRetrievalComplete}) async* {
     yield nextAnswer ?? 'Test context';
   }
 

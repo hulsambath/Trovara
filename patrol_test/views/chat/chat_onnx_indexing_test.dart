@@ -61,6 +61,13 @@ class _StubEmbeddingRepo implements IEmbeddingRepository {
   @override
   List<NoteEmbedding> getAllEmbeddings() => List.unmodifiable(_items);
   @override
+  List<({NoteEmbedding embedding, double score})>? searchNearestNeighbors(
+    List<double> queryVector, {
+    int maxResults = 50,
+    Set<int>? allowedNoteIds,
+    Set<int>? excludeNoteIds,
+  }) => null;
+  @override
   Future<void> deleteByNoteId(int noteId) async => _items.removeWhere((e) => e.noteId == noteId);
   @override
   Future<void> deleteAll() async => _items.clear();

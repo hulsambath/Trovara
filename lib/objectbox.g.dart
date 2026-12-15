@@ -272,7 +272,7 @@ final _entities = <obx_int.ModelEntity>[
   obx_int.ModelEntity(
     id: const obx_int.IdUid(5, 6866622907400243735),
     name: 'NoteEmbedding',
-    lastPropertyId: const obx_int.IdUid(9, 1201818448703780749),
+    lastPropertyId: const obx_int.IdUid(13, 5035791935046044343),
     flags: 0,
     properties: <obx_int.ModelProperty>[
       obx_int.ModelProperty(
@@ -285,7 +285,8 @@ final _entities = <obx_int.ModelEntity>[
         id: const obx_int.IdUid(2, 8621857554089024718),
         name: 'noteId',
         type: 6,
-        flags: 0,
+        flags: 8,
+        indexId: const obx_int.IdUid(7, 7344957220884649458),
       ),
       obx_int.ModelProperty(
         id: const obx_int.IdUid(3, 5155674640786982311),
@@ -328,6 +329,38 @@ final _entities = <obx_int.ModelEntity>[
         name: 'contentSignature',
         type: 9,
         flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(10, 8311656339401044134),
+        name: 'vector384',
+        type: 28,
+        flags: 8,
+        indexId: const obx_int.IdUid(8, 7177474847754057868),
+        hnswParams: obx_int.ModelHnswParams(dimensions: 384, distanceType: 2),
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(11, 4131561812354740198),
+        name: 'vector768',
+        type: 28,
+        flags: 8,
+        indexId: const obx_int.IdUid(9, 2758390472917894226),
+        hnswParams: obx_int.ModelHnswParams(dimensions: 768, distanceType: 2),
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(12, 1737662358598000591),
+        name: 'vector1536',
+        type: 28,
+        flags: 8,
+        indexId: const obx_int.IdUid(10, 4187641964740927514),
+        hnswParams: obx_int.ModelHnswParams(dimensions: 1536, distanceType: 2),
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(13, 5035791935046044343),
+        name: 'vector3072',
+        type: 28,
+        flags: 8,
+        indexId: const obx_int.IdUid(11, 1335321042255298746),
+        hnswParams: obx_int.ModelHnswParams(dimensions: 3072, distanceType: 2),
       ),
     ],
     relations: <obx_int.ModelRelation>[],
@@ -723,7 +756,7 @@ obx_int.ModelDefinition getObjectBoxModel() {
   final model = obx_int.ModelInfo(
     entities: _entities,
     lastEntityId: const obx_int.IdUid(11, 7825118342947283899),
-    lastIndexId: const obx_int.IdUid(6, 4408600726787451958),
+    lastIndexId: const obx_int.IdUid(11, 1335321042255298746),
     lastRelationId: const obx_int.IdUid(0, 0),
     lastSequenceId: const obx_int.IdUid(0, 0),
     retiredEntityUids: const [7373197808855322801],
@@ -1078,7 +1111,19 @@ obx_int.ModelDefinition getObjectBoxModel() {
         final embeddingDataOffset = fbb.writeString(object.embeddingData);
         final modelVersionOffset = fbb.writeString(object.modelVersion);
         final contentSignatureOffset = fbb.writeString(object.contentSignature);
-        fbb.startTable(10);
+        final vector384Offset = object.vector384 == null
+            ? null
+            : fbb.writeListFloat32(object.vector384!);
+        final vector768Offset = object.vector768 == null
+            ? null
+            : fbb.writeListFloat32(object.vector768!);
+        final vector1536Offset = object.vector1536 == null
+            ? null
+            : fbb.writeListFloat32(object.vector1536!);
+        final vector3072Offset = object.vector3072 == null
+            ? null
+            : fbb.writeListFloat32(object.vector3072!);
+        fbb.startTable(14);
         fbb.addInt64(0, object.id);
         fbb.addInt64(1, object.noteId);
         fbb.addInt64(2, object.chunkIndex);
@@ -1088,6 +1133,10 @@ obx_int.ModelDefinition getObjectBoxModel() {
         fbb.addInt64(6, object.createdAt.millisecondsSinceEpoch);
         fbb.addInt64(7, object.noteUpdatedAt.millisecondsSinceEpoch);
         fbb.addOffset(8, contentSignatureOffset);
+        fbb.addOffset(9, vector384Offset);
+        fbb.addOffset(10, vector768Offset);
+        fbb.addOffset(11, vector1536Offset);
+        fbb.addOffset(12, vector3072Offset);
         fbb.finish(fbb.endTable());
         return object.id;
       },
@@ -1130,6 +1179,14 @@ obx_int.ModelDefinition getObjectBoxModel() {
         final noteUpdatedAtParam = DateTime.fromMillisecondsSinceEpoch(
           const fb.Int64Reader().vTableGet(buffer, rootOffset, 18, 0),
         );
+        final vector384Param = const obx_int.Float32ListReader()
+            .vTableGetNullable(buffer, rootOffset, 22);
+        final vector768Param = const obx_int.Float32ListReader()
+            .vTableGetNullable(buffer, rootOffset, 24);
+        final vector1536Param = const obx_int.Float32ListReader()
+            .vTableGetNullable(buffer, rootOffset, 26);
+        final vector3072Param = const obx_int.Float32ListReader()
+            .vTableGetNullable(buffer, rootOffset, 28);
         final object = NoteEmbedding(
           id: idParam,
           noteId: noteIdParam,
@@ -1140,6 +1197,10 @@ obx_int.ModelDefinition getObjectBoxModel() {
           contentSignature: contentSignatureParam,
           createdAt: createdAtParam,
           noteUpdatedAt: noteUpdatedAtParam,
+          vector384: vector384Param,
+          vector768: vector768Param,
+          vector1536: vector1536Param,
+          vector3072: vector3072Param,
         );
 
         return object;
@@ -1809,6 +1870,26 @@ class NoteEmbedding_ {
   /// See [NoteEmbedding.contentSignature].
   static final contentSignature = obx.QueryStringProperty<NoteEmbedding>(
     _entities[3].properties[8],
+  );
+
+  /// See [NoteEmbedding.vector384].
+  static final vector384 = obx.QueryHnswProperty<NoteEmbedding>(
+    _entities[3].properties[9],
+  );
+
+  /// See [NoteEmbedding.vector768].
+  static final vector768 = obx.QueryHnswProperty<NoteEmbedding>(
+    _entities[3].properties[10],
+  );
+
+  /// See [NoteEmbedding.vector1536].
+  static final vector1536 = obx.QueryHnswProperty<NoteEmbedding>(
+    _entities[3].properties[11],
+  );
+
+  /// See [NoteEmbedding.vector3072].
+  static final vector3072 = obx.QueryHnswProperty<NoteEmbedding>(
+    _entities[3].properties[12],
   );
 }
 

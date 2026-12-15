@@ -1,7 +1,11 @@
 import 'dart:math';
 
 import 'package:trovara/core/repository/interfaces/embedding_repository.dart';
+import 'package:trovara/core/services/ai/bm25_scorer.dart';
+import 'package:trovara/core/services/ai/embedding_stats.dart';
 import 'package:trovara/models/note_embedding.dart';
+
+export 'package:trovara/core/services/ai/embedding_stats.dart';
 
 /// A [NoteEmbedding] paired with its cosine similarity score.
 class ScoredEmbedding {
@@ -19,24 +23,13 @@ class ScoredEmbedding {
       'ScoredEmbedding(noteId: ${embedding.noteId}, chunk: ${embedding.chunkIndex}, score: ${score.toStringAsFixed(4)})';
 }
 
-/// Performs cosine-similarity vector search over stored embeddings.
+/// Performs hybrid vector + lexical search over stored embeddings.
 ///
-/// Uses brute-force in-memory search since ObjectBox Dart does not support
-/// HNSW vector indexes. This approach is performant for personal note
-/// collections (typically < 10,000 chunks).
-///
-/// ## Performance Estimates
-///
-/// | Chunks | Search Time |
-/// |--------|-------------|
-/// | 500    | ~2–5 ms     |
-/// | 2,500  | ~5–15 ms    |
-/// | 10,000 | ~30–60 ms   |
-///
-/// For larger collections, consider:
-/// - Pre-loading embeddings into typed Float64List for SIMD-friendly access
-/// - Using Isolate.run() to move search off the main thread
-/// - External vector DB (Pinecone, Qdrant) for cloud-scale
+/// Dense retrieval uses native ObjectBox HNSW nearest-neighbor queries when
+/// available for the query's embedding dimension, with a safe brute-force
+/// cosine-similarity fallback for custom dimensions, in-memory test stubs,
+/// or legacy rows. When `queryText` is provided, sparse Okapi BM25 lexical
+/// scores are fused with dense rankings via Reciprocal Rank Fusion (RRF).
 class VectorSearchService {
   final IEmbeddingRepository _repository;
   final Set<int>? Function()? _allowedNoteIdsProvider;
@@ -49,25 +42,14 @@ class VectorSearchService {
   //  Public API
   // ═══════════════════════════════════════════════════════════════════════════
 
-  /// Find the top-K most similar chunks to the query embedding.
+  /// Find the top-K most relevant chunks for [queryEmbedding].
   ///
-  /// Returns a list of [ScoredEmbedding] pairs sorted by descending similarity.
-  ///
-  /// Parameters:
-  /// - [queryEmbedding]: The vector representation of the user's query
-  /// - [topK]: Maximum number of results to return (default: 5)
-  /// - [minScore]: Minimum similarity threshold (default: 0.3)
-  ///
-  /// Example:
-  /// ```dart
-  /// final queryVector = await embeddingService.embedQuery('meditation tips');
-  /// final results = vectorSearchService.search(queryVector!, topK: 5);
-  /// for (final result in results) {
-  ///   print('Note ${result.embedding.noteId}: ${result.score}');
-  /// }
-  /// ```
+  /// When [queryText] is provided and non-empty, fuses dense vector similarity
+  /// with sparse BM25 lexical scoring via Reciprocal Rank Fusion (RRF).
+  /// When [queryText] is omitted or blank, performs pure dense similarity search.
   List<ScoredEmbedding> search(
     List<double> queryEmbedding, {
+    String? queryText,
     int topK = 5,
     double minScore = 0.3,
     Set<int>? allowedNoteIds,
@@ -75,23 +57,27 @@ class VectorSearchService {
     final effectiveAllowed = allowedNoteIds ?? _allowedNoteIdsProvider?.call();
     if (effectiveAllowed != null && effectiveAllowed.isEmpty) return [];
 
-    final allEmbeddings = _repository.getAllEmbeddings();
-    if (allEmbeddings.isEmpty) return [];
-
-    final scored = <ScoredEmbedding>[];
-
-    for (final emb in allEmbeddings) {
-      if (effectiveAllowed != null && !effectiveAllowed.contains(emb.noteId)) continue;
-      final score = _cosineSimilarity(queryEmbedding, emb.embedding);
-      if (score >= minScore) {
-        scored.add(ScoredEmbedding(embedding: emb, score: score));
-      }
+    final trimmedQuery = queryText?.trim() ?? '';
+    if (trimmedQuery.isEmpty) {
+      return _denseSearch(queryEmbedding, topK: topK, minScore: minScore, allowedNoteIds: effectiveAllowed);
     }
 
-    // Sort by descending similarity score
-    scored.sort((a, b) => b.score.compareTo(a.score));
+    final poolSize = max(topK * 3, 20);
+    final denseRanked = _denseSearch(
+      queryEmbedding,
+      topK: poolSize,
+      minScore: minScore,
+      allowedNoteIds: effectiveAllowed,
+    );
 
-    return scored.take(topK).toList();
+    final allEmbeddings = _repository.getAllEmbeddings();
+    final scopedCorpus = effectiveAllowed == null
+        ? allEmbeddings
+        : allEmbeddings.where((e) => effectiveAllowed.contains(e.noteId)).toList();
+    final bm25Ranked = Bm25Scorer.score(trimmedQuery, scopedCorpus, topK: poolSize);
+
+    if (denseRanked.isEmpty && bm25Ranked.isEmpty) return [];
+    return _fuseHybridRrf(denseRanked: denseRanked, bm25Ranked: bm25Ranked, topK: topK);
   }
 
   /// Find similar chunks, excluding embeddings from specific notes.
@@ -107,14 +93,55 @@ class VectorSearchService {
     final effectiveAllowed = allowedNoteIds ?? _allowedNoteIdsProvider?.call();
     if (effectiveAllowed != null && effectiveAllowed.isEmpty) return [];
 
+    return _denseSearch(
+      queryEmbedding,
+      topK: topK,
+      minScore: minScore,
+      allowedNoteIds: effectiveAllowed,
+      excludeNoteIds: excludeNoteIds,
+    );
+  }
+
+  List<ScoredEmbedding> _denseSearch(
+    List<double> queryEmbedding, {
+    required int topK,
+    required double minScore,
+    Set<int>? allowedNoteIds,
+    Set<int>? excludeNoteIds,
+  }) {
+    if (queryEmbedding.isEmpty || topK <= 0) return [];
+
+    final hnswResults = _repository.searchNearestNeighbors(
+      queryEmbedding,
+      maxResults: topK,
+      allowedNoteIds: allowedNoteIds,
+      excludeNoteIds: excludeNoteIds,
+    );
+
+    if (hnswResults != null) {
+      final scored = <ScoredEmbedding>[];
+      for (final hit in hnswResults) {
+        final emb = hit.embedding;
+        if (allowedNoteIds != null && !allowedNoteIds.contains(emb.noteId)) continue;
+        if (excludeNoteIds != null && excludeNoteIds.contains(emb.noteId)) continue;
+        if (emb.embedding.length != queryEmbedding.length) continue;
+        if (hit.score >= minScore) {
+          scored.add(ScoredEmbedding(embedding: emb, score: hit.score));
+        }
+      }
+      scored.sort((a, b) => b.score.compareTo(a.score));
+      if (scored.length >= topK || hnswResults.length < topK) {
+        return scored.take(topK).toList();
+      }
+    }
+
     final allEmbeddings = _repository.getAllEmbeddings();
     if (allEmbeddings.isEmpty) return [];
 
     final scored = <ScoredEmbedding>[];
-
     for (final emb in allEmbeddings) {
-      if (effectiveAllowed != null && !effectiveAllowed.contains(emb.noteId)) continue;
-      if (excludeNoteIds.contains(emb.noteId)) continue;
+      if (allowedNoteIds != null && !allowedNoteIds.contains(emb.noteId)) continue;
+      if (excludeNoteIds != null && excludeNoteIds.contains(emb.noteId)) continue;
 
       final score = _cosineSimilarity(queryEmbedding, emb.embedding);
       if (score >= minScore) {
@@ -124,6 +151,47 @@ class VectorSearchService {
 
     scored.sort((a, b) => b.score.compareTo(a.score));
     return scored.take(topK).toList();
+  }
+
+  List<ScoredEmbedding> _fuseHybridRrf({
+    required List<ScoredEmbedding> denseRanked,
+    required List<({NoteEmbedding embedding, double score})> bm25Ranked,
+    required int topK,
+  }) {
+    const rrfK = 60;
+    const maxPossibleRrf = 2.0 / (rrfK + 1);
+    final rrfByKey = <String, double>{};
+    final denseScoreByKey = <String, double>{};
+    final embeddingByKey = <String, NoteEmbedding>{};
+
+    for (var i = 0; i < denseRanked.length; i++) {
+      final item = denseRanked[i];
+      final key = '${item.embedding.noteId}:${item.embedding.chunkIndex}';
+      embeddingByKey[key] = item.embedding;
+      denseScoreByKey[key] = item.score;
+      rrfByKey[key] = (rrfByKey[key] ?? 0.0) + (1.0 / (rrfK + i + 1));
+    }
+
+    for (var i = 0; i < bm25Ranked.length; i++) {
+      final item = bm25Ranked[i];
+      final key = '${item.embedding.noteId}:${item.embedding.chunkIndex}';
+      embeddingByKey.putIfAbsent(key, () => item.embedding);
+      rrfByKey[key] = (rrfByKey[key] ?? 0.0) + (1.0 / (rrfK + i + 1));
+    }
+
+    final keys = rrfByKey.keys.toList()
+      ..sort((a, b) {
+        final byRrf = rrfByKey[b]!.compareTo(rrfByKey[a]!);
+        if (byRrf != 0) return byRrf;
+        final byDense = (denseScoreByKey[b] ?? 0.0).compareTo(denseScoreByKey[a] ?? 0.0);
+        if (byDense != 0) return byDense;
+        return a.compareTo(b);
+      });
+
+    return keys.take(topK).map((k) {
+      final normalized = (rrfByKey[k]! / maxPossibleRrf).clamp(0.0, 1.0);
+      return ScoredEmbedding(embedding: embeddingByKey[k]!, score: normalized);
+    }).toList();
   }
 
   /// Find chunks similar to a specific note's content.
@@ -216,34 +284,4 @@ class VectorSearchService {
 
     return result;
   }
-}
-
-/// Statistics about the embedding store.
-class EmbeddingStats {
-  /// Total number of embedding chunks stored.
-  final int totalChunks;
-
-  /// Number of unique notes with embeddings.
-  final int uniqueNotes;
-
-  /// Average number of chunks per note.
-  final double avgChunksPerNote;
-
-  /// Dimension of the embedding vectors (768 for Gemini text-embedding-004).
-  final int embeddingDimension;
-
-  EmbeddingStats({
-    required this.totalChunks,
-    required this.uniqueNotes,
-    required this.avgChunksPerNote,
-    required this.embeddingDimension,
-  });
-
-  @override
-  String toString() =>
-      'EmbeddingStats('
-      'totalChunks: $totalChunks, '
-      'uniqueNotes: $uniqueNotes, '
-      'avgChunksPerNote: ${avgChunksPerNote.toStringAsFixed(2)}, '
-      'dimension: $embeddingDimension)';
 }
