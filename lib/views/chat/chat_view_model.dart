@@ -13,6 +13,7 @@ import 'package:trovara/core/services/ai/rag_service.dart';
 import 'package:trovara/core/services/ai/retrieval_depth.dart';
 import 'package:trovara/core/services/chat/chat_service.dart';
 import 'package:trovara/core/services/chat/chat_source_service.dart';
+import 'package:trovara/core/services/notes/note_service.dart';
 import 'package:trovara/models/chat_message.dart';
 import 'package:trovara/models/chat_source_note.dart';
 import 'package:trovara/models/chat_thread.dart';
@@ -27,6 +28,7 @@ class ChatViewModel extends BaseViewModel {
   final ByokKeyStore _byokKeyStore;
   final OnDeviceModelService _onDeviceModelService;
   final EmbeddingService _embeddingService;
+  final NoteService _noteService;
   final RetrievalDepth Function()? _retrievalDepthProvider;
   final String? Function() _currentUserIdProvider;
   final Logger _logger;
@@ -45,6 +47,7 @@ class ChatViewModel extends BaseViewModel {
     ByokKeyStore? byokKeyStore,
     OnDeviceModelService? onDeviceModelService,
     EmbeddingService? embeddingService,
+    NoteService? noteService,
     RetrievalDepth Function()? retrievalDepthProvider,
     String? Function()? currentUserIdProvider,
     Logger? logger,
@@ -55,6 +58,7 @@ class ChatViewModel extends BaseViewModel {
        _byokKeyStore = byokKeyStore ?? ServiceLocator().byokKeyStore,
        _onDeviceModelService = onDeviceModelService ?? ServiceLocator().onDeviceModelService,
        _embeddingService = embeddingService ?? ServiceLocator().embeddingService,
+       _noteService = noteService ?? ServiceLocator().noteService,
        _retrievalDepthProvider = retrievalDepthProvider,
        _currentUserIdProvider = currentUserIdProvider ?? (() => ServiceLocator().googleDriveService.currentUser?.id),
        _logger = logger ?? Logger() {
@@ -79,6 +83,7 @@ class ChatViewModel extends BaseViewModel {
 
   bool _isProcessing = false;
   bool _isDownloadingModel = false;
+  bool _isIndexingNotes = false;
   double _modelDownloadProgress = 0.0;
   String? _modelDownloadError;
 
@@ -99,6 +104,7 @@ class ChatViewModel extends BaseViewModel {
   bool get isEmbeddingAvailable => _embeddingService.isAvailable;
   String get onDeviceModelSizeLabel => OnDeviceModelService.approxSizeLabel;
   bool get isDownloadingModel => _isDownloadingModel;
+  bool get isIndexingNotes => _isIndexingNotes;
   double get modelDownloadProgress => _modelDownloadProgress;
   String? get modelDownloadError => _modelDownloadError;
 
@@ -114,18 +120,29 @@ class ChatViewModel extends BaseViewModel {
         _modelDownloadProgress = p.fraction;
         notifyListeners();
       });
+      if (_tierResolver.resolveEngine() == ChatEngine.onDevice) {
+        await _embeddingService.setPreferOnDevice(true);
+      }
       final paths = await _onDeviceModelService.ensureReady();
       await _embeddingService.activateOnnx(paths);
+      _isIndexingNotes = true;
+      notifyListeners();
+      await _embeddingService.processPendingEmbeddings();
+      await _embeddingService.reembedStaleNotes(_noteService.notesForUser(_currentUserId));
     } catch (e) {
       _modelDownloadError = '$e';
     } finally {
       await sub?.cancel();
       _isDownloadingModel = false;
+      _isIndexingNotes = false;
       notifyListeners();
     }
   }
 
-  Future<void> switchToOnDevice() => _tierResolver.setPreferredEngine(ChatEngine.onDevice);
+  Future<void> switchToOnDevice() async {
+    await _tierResolver.setPreferredEngine(ChatEngine.onDevice);
+    await _embeddingService.setPreferOnDevice(true);
+  }
 
   /// Load an existing thread and restore its messages into the UI.
   Future<void> loadThread(ChatThread thread) async {
@@ -133,36 +150,22 @@ class ChatViewModel extends BaseViewModel {
       _logger.w('Chat action: blocked loading thread ${thread.id} owned by another account');
       return;
     }
-    _logger.d('Chat action: load thread ${thread.id}');
     _currentThread = thread;
     _messages.clear();
-
-    final entities = _chatService.getMessagesForThread(thread.id);
-    for (final entity in entities) {
+    for (final entity in _chatService.getMessagesForThread(thread.id)) {
       _messages.add(_entityToUiMessage(entity));
     }
-
-    _logger.d('Chat action: loaded ${_messages.length} messages for thread ${thread.id}');
     notifyListeners();
   }
 
-  /// Start a fresh conversation. The thread is lazily created on first message.
   void startNewChat() {
-    _logger.d('Chat action: start new chat (currentThread=${_currentThread?.id})');
     _currentThread = null;
     _messages.clear();
     notifyListeners();
   }
 
-  /// Ensure a thread exists for the current conversation.
-  /// Creates one on-demand if needed (lazy thread creation).
-  Future<ChatThread> _ensureThread() async {
-    if (_currentThread != null) return _currentThread!;
-
-    _currentThread = await _chatService.startGlobalThread(title: null, userId: _currentUserId);
-    _logger.i('Created new chat thread: ${_currentThread!.id}');
-    return _currentThread!;
-  }
+  Future<ChatThread> _ensureThread() async =>
+      _currentThread ??= await _chatService.startGlobalThread(title: null, userId: _currentUserId);
 
   /// Send a user question, persist it, stream the AI response, and persist that too.
   Future<void> sendMessage(String question) async {

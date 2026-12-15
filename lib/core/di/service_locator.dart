@@ -189,6 +189,7 @@ class ServiceLocator {
     await proAccessService.initialize();
     await byokKeyStore.load();
     await chatTierResolver.loadPreference();
+    await embeddingService.setPreferOnDevice(chatTierResolver.resolveEngine() == ChatEngine.onDevice);
   }
 
   /// Dispose all services.

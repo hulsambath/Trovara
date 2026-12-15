@@ -21,13 +21,15 @@ class AiSettingsViewModel extends BaseViewModel {
     EmbeddingService? embeddingService,
     NoteService? noteService,
     VectorSearchService? vectorSearchService,
+    String? Function()? currentUserIdProvider,
   }) : _tierResolver = tierResolver ?? ServiceLocator().chatTierResolver,
        _byokKeyStore = byokKeyStore ?? ServiceLocator().byokKeyStore,
        _proAccessService = proAccessService ?? ServiceLocator().proAccessService,
        _onDeviceModelService = onDeviceModelService ?? ServiceLocator().onDeviceModelService,
        _embeddingService = embeddingService ?? ServiceLocator().embeddingService,
        _noteService = noteService ?? ServiceLocator().noteService,
-       _vectorSearchService = vectorSearchService ?? ServiceLocator().vectorSearchService {
+       _vectorSearchService = vectorSearchService ?? ServiceLocator().vectorSearchService,
+       _currentUserIdProvider = currentUserIdProvider ?? (() => ServiceLocator().googleDriveService.currentUser?.id) {
     _tierResolver.addListener(_onDependencyChanged);
     _proAccessService.addListener(_onDependencyChanged);
   }
@@ -39,6 +41,7 @@ class AiSettingsViewModel extends BaseViewModel {
   final EmbeddingService _embeddingService;
   final NoteService _noteService;
   final VectorSearchService _vectorSearchService;
+  final String? Function() _currentUserIdProvider;
 
   bool _isDisposed = false;
   bool _isDownloading = false;
@@ -89,6 +92,7 @@ class AiSettingsViewModel extends BaseViewModel {
     }
     _byokValidationError = null;
     await _tierResolver.setPreferredEngine(engine);
+    await _embeddingService.setPreferOnDevice(engine == ChatEngine.onDevice);
     _safeNotify();
     return true;
   }
@@ -152,6 +156,8 @@ class AiSettingsViewModel extends BaseViewModel {
       });
       final paths = await _onDeviceModelService.ensureReady();
       await _embeddingService.activateOnnx(paths);
+      await _embeddingService.processPendingEmbeddings();
+      await _embeddingService.reembedStaleNotes(_noteService.notesForUser(_currentUserIdProvider()));
       _modelStatusMessage = tr('settings.ai.model_ready');
     } catch (e) {
       _modelErrorMessage = tr('settings.ai.model_download_failed', namedArgs: {'error': '$e'});

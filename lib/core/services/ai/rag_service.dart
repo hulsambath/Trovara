@@ -104,6 +104,8 @@ class RagService {
       return RagSupport.emptyResult(RagSupport.notIndexedMessage);
     }
 
+    final client = _activeLlmClient;
+    final allowCloudRewrite = client.provider != LlmProvider.onDevice;
     final memory = RagSupport.prepareChatMemory(priorTurns);
 
     late final RagRetrieval retrieved;
@@ -116,6 +118,7 @@ class RagService {
         conversationContext: memory.rewriteContext.isEmpty ? null : memory.rewriteContext,
         topKChunks: depth.topKChunks,
         expansionCount: depth.expansionCount,
+        allowCloudRewrite: allowCloudRewrite,
       );
     } on RagQueryException catch (e) {
       return RagSupport.emptyResult(e.message);
@@ -151,7 +154,6 @@ class RagService {
     );
 
     try {
-      final client = _activeLlmClient;
       if (!client.isAvailable && client.canInitialize) {
         await client.initialize();
       }
@@ -206,6 +208,8 @@ class RagService {
         return;
       }
 
+      final client = _activeLlmClient;
+      final allowCloudRewrite = client.provider != LlmProvider.onDevice;
       final memory = RagSupport.prepareChatMemory(priorTurns);
 
       final retrieved = await _retriever.retrieve(
@@ -216,6 +220,7 @@ class RagService {
         conversationContext: memory.rewriteContext.isEmpty ? null : memory.rewriteContext,
         topKChunks: depth.topKChunks,
         expansionCount: depth.expansionCount,
+        allowCloudRewrite: allowCloudRewrite,
       );
 
       final userPayload = _promptBuilderService.buildSingleTurnUserPayload(
@@ -228,7 +233,6 @@ class RagService {
         return;
       }
 
-      final client = _activeLlmClient;
       if (!client.isAvailable && client.canInitialize) {
         await client.initialize();
       }
@@ -261,7 +265,13 @@ class RagService {
     double minScore = defaultMinScore,
     // ignore: unused_parameter
     int maxNotes = defaultMaxNotes, // ignored (single-turn chunk-centric mode)
-  }) => _attribution.sourceTitles(userQuestion, priorTurns: priorTurns, searchTopK: searchTopK, minScore: minScore);
+  }) => _attribution.sourceTitles(
+    userQuestion,
+    priorTurns: priorTurns,
+    searchTopK: searchTopK,
+    minScore: minScore,
+    allowCloudRewrite: _activeLlmClient.provider != LlmProvider.onDevice,
+  );
 
   /// Fully-hydrated note entities used as sources, for debugging.
   Future<List<Note>> getSourceDebugNotes(
@@ -276,5 +286,6 @@ class RagService {
     searchTopK: searchTopK,
     minScore: minScore,
     maxNotes: maxNotes,
+    allowCloudRewrite: _activeLlmClient.provider != LlmProvider.onDevice,
   );
 }

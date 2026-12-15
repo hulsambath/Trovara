@@ -173,8 +173,15 @@ class AiServiceModule {
   ByokKeyStore byokKeyStore(SecureKeyValueStore secureStore) =>
       _byokKeyStore ??= ByokKeyStore(secureStore: secureStore);
 
-  ChatTierResolver chatTierResolver({required ProAccessService proAccess, required SecureKeyValueStore secureStore}) =>
-      _chatTierResolver ??= ChatTierResolver(proAccess: proAccess, hasByokKey: () => byokKeyStore(secureStore).hasKey);
+  ChatTierResolver chatTierResolver({required ProAccessService proAccess, required SecureKeyValueStore secureStore}) {
+    if (_chatTierResolver == null) {
+      _chatTierResolver = ChatTierResolver(proAccess: proAccess, hasByokKey: () => byokKeyStore(secureStore).hasKey);
+      _chatTierResolver!.addListener(() {
+        _embeddingService?.setPreferOnDevice(_chatTierResolver!.resolveEngine() == ChatEngine.onDevice);
+      });
+    }
+    return _chatTierResolver!;
+  }
 
   RetrievalDepth activeRetrievalDepth({
     required ProAccessService proAccess,
