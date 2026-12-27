@@ -51,7 +51,7 @@ class NoteTrashOperations {
     if (note == null) return;
 
     // Tombstone BEFORE removing the record so future syncs honor the deletion.
-    await _tombstones.add(note.syncId);
+    await _tombstones.add(note.syncId, owner: note.userId);
 
     if (!note.isDeleted) {
       await _bumpFolderCount(note.folderId, delta: -1);
@@ -69,8 +69,7 @@ class NoteTrashOperations {
     );
 
     for (final note in expired.toList()) {
-      await _embeddingService?.deleteEmbeddingsForNote(note.id);
-      await _noteRepository.deleteNote(note.id);
+      await permanentDelete(note.id);
     }
   }
 

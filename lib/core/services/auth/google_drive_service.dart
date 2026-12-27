@@ -12,6 +12,7 @@ class GoogleDriveService {
 
   late final GoogleSignIn _googleSignIn;
   drive.DriveApi? _driveApi;
+  String? _apiOwner;
   bool _isInitialized = false;
 
   GoogleDriveService() {
@@ -64,6 +65,7 @@ class GoogleDriveService {
     try {
       await _googleSignIn.disconnect();
       _driveApi = null;
+      _apiOwner = null;
       // Clear persisted
       await GoogleDriveSignedInStorage().write(false);
       await GoogleDriveAccountEmailStorage().write(null);
@@ -80,9 +82,12 @@ class GoogleDriveService {
   GoogleSignInAccount? get currentUser => _googleSignIn.currentUser;
 
   Future<void> _ensureDriveApi() async {
-    if (_driveApi != null) return;
-    final authHeaders = await _googleSignIn.currentUser?.authHeaders;
-    if (authHeaders == null) throw StateError('No auth headers, user not signed in');
+    final account = currentUser;
+    if (account == null) throw StateError('Sign in before using Drive');
+    if (_driveApi != null && _apiOwner == account.id) return;
+    final authHeaders = await account.authHeaders;
+    if (currentUser?.id != account.id) throw StateError('Account changed during authentication');
+    _apiOwner = account.id;
 
     final client = _GoogleAuthClient(authHeaders);
     _driveApi = drive.DriveApi(client);
@@ -100,10 +105,18 @@ class GoogleDriveService {
     }
   }
 
+  Future<drive.DriveApi> _authenticatedApi() async {
+    final owner = currentUser?.id;
+    await ensureAuthenticatedDriveApi();
+    if (owner == null || owner != currentUser?.id || owner != _apiOwner) {
+      throw StateError('Account changed during Drive operation');
+    }
+    return _driveApi!;
+  }
+
   /// Uploads JSON content to Drive AppData with a fixed filename.
   Future<void> uploadJsonToAppData({required String fileName, required Map<String, dynamic> json}) async {
-    await ensureAuthenticatedDriveApi();
-    final driveApi = _driveApi!;
+    final driveApi = await _authenticatedApi();
 
     // Check if file exists
     final existing = await driveApi.files.list(
@@ -130,8 +143,7 @@ class GoogleDriveService {
 
   /// Downloads JSON content from Drive AppData. Returns null if file absent.
   Future<Map<String, dynamic>?> downloadJsonFromAppData(String fileName) async {
-    await ensureAuthenticatedDriveApi();
-    final driveApi = _driveApi!;
+    final driveApi = await _authenticatedApi();
 
     final result = await driveApi.files.list(
       q: "name = '$fileName' and 'appDataFolder' in parents and trashed = false",
@@ -158,8 +170,7 @@ class GoogleDriveService {
   /// Throws an exception if the Drive API call fails.
   /// Returns the updated Drive file.
   Future<drive.File> moveFileToTrash(String driveFileId) async {
-    await ensureAuthenticatedDriveApi();
-    final driveApi = _driveApi!;
+    final driveApi = await _authenticatedApi();
 
     _logger.i('Moving file $driveFileId to trash');
     final file = drive.File()..trashed = true;
@@ -174,8 +185,7 @@ class GoogleDriveService {
   /// Throws an exception if the Drive API call fails.
   /// Returns the updated Drive file.
   Future<drive.File> restoreFileFromTrash(String driveFileId) async {
-    await ensureAuthenticatedDriveApi();
-    final driveApi = _driveApi!;
+    final driveApi = await _authenticatedApi();
 
     _logger.i('Restoring file $driveFileId from trash');
     final file = drive.File()..trashed = false;
@@ -189,8 +199,7 @@ class GoogleDriveService {
   ///
   /// Throws an exception if the Drive API call fails.
   Future<void> permanentlyDeleteFile(String driveFileId) async {
-    await ensureAuthenticatedDriveApi();
-    final driveApi = _driveApi!;
+    final driveApi = await _authenticatedApi();
 
     _logger.i('Permanently deleting file $driveFileId');
     await driveApi.files.delete(driveFileId);
@@ -202,8 +211,7 @@ class GoogleDriveService {
   /// Returns null if the file doesn't exist or cannot be accessed.
   Future<bool?> isFileTrashed(String driveFileId) async {
     try {
-      await ensureAuthenticatedDriveApi();
-      final driveApi = _driveApi!;
+      final driveApi = await _authenticatedApi();
 
       // Get file metadata with trashed field
       final response = await driveApi.files.get(driveFileId) as drive.File?;

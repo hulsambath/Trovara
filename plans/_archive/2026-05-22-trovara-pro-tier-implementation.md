@@ -263,7 +263,7 @@ class ProjectBundle {
 #### Step 5: Run build_runner
 
 ```bash
-cd /Users/apple/Documents/project/Trovara
+cd /Users/apple/Documents/project/apps/Trovara
 ./scripts/build_runner.sh
 ```
 
@@ -846,7 +846,7 @@ void main() {
 #### Step 2: Run test to verify it fails
 
 ```bash
-cd /Users/apple/Documents/project/Trovara
+cd /Users/apple/Documents/project/apps/Trovara
 flutter test patrol_test/core/services/graph/citation_extractor_service_test.dart
 ```
 
@@ -932,7 +932,7 @@ class CitationExtractorService {
 #### Step 4: Run test to verify it passes
 
 ```bash
-cd /Users/apple/Documents/project/Trovara
+cd /Users/apple/Documents/project/apps/Trovara
 flutter test patrol_test/core/services/graph/citation_extractor_service_test.dart
 ```
 
@@ -1017,7 +1017,7 @@ void main() {
 #### Step 2: Run test to verify it fails
 
 ```bash
-cd /Users/apple/Documents/project/Trovara
+cd /Users/apple/Documents/project/apps/Trovara
 flutter test patrol_test/core/services/graph/similarity_matcher_service_test.dart
 ```
 
@@ -1109,7 +1109,7 @@ class SimilarityMatcherService {
 #### Step 4: Run test to verify it passes
 
 ```bash
-cd /Users/apple/Documents/project/Trovara
+cd /Users/apple/Documents/project/apps/Trovara
 flutter test patrol_test/core/services/graph/similarity_matcher_service_test.dart
 ```
 
@@ -1215,7 +1215,7 @@ void main() {
 #### Step 2: Run test to verify it fails
 
 ```bash
-cd /Users/apple/Documents/project/Trovara
+cd /Users/apple/Documents/project/apps/Trovara
 flutter test patrol_test/core/services/graph/knowledge_graph_service_test.dart
 ```
 
@@ -1334,7 +1334,7 @@ class GraphStats {
 #### Step 4: Run test to verify it passes
 
 ```bash
-cd /Users/apple/Documents/project/Trovara
+cd /Users/apple/Documents/project/apps/Trovara
 flutter test patrol_test/core/services/graph/knowledge_graph_service_test.dart
 ```
 
@@ -1583,7 +1583,7 @@ void main() {
 #### Step 2: Run test to verify it fails
 
 ```bash
-cd /Users/apple/Documents/project/Trovara
+cd /Users/apple/Documents/project/apps/Trovara
 flutter test patrol_test/core/services/export/export_service_test.dart
 ```
 
@@ -1754,7 +1754,7 @@ class ExportService {
 #### Step 4: Run test to verify it passes
 
 ```bash
-cd /Users/apple/Documents/project/Trovara
+cd /Users/apple/Documents/project/apps/Trovara
 flutter test patrol_test/core/services/export/export_service_test.dart
 ```
 
@@ -1863,7 +1863,7 @@ git commit -m "feat(pro): implement ProAccessService
 #### Step 1: Read existing service locator
 
 ```bash
-cd /Users/apple/Documents/project/Trovara
+cd /Users/apple/Documents/project/apps/Trovara
 grep -n "ServiceLocator" lib/core/di/service_locator.dart | head -20
 ```
 
@@ -2245,7 +2245,7 @@ Output ONLY valid JSON, no markdown formatting.''';
 #### Step 4: Run test
 
 ```bash
-cd /Users/apple/Documents/project/Trovara
+cd /Users/apple/Documents/project/apps/Trovara
 flutter test patrol_test/core/services/quiz/quiz_generator_service_test.dart
 ```
 
@@ -2339,7 +2339,7 @@ void main() {
 #### Step 2: Run integration test
 
 ```bash
-cd /Users/apple/Documents/project/Trovara
+cd /Users/apple/Documents/project/apps/Trovara
 flutter test patrol_test/integration/graph_lifecycle_test.dart
 ```
 
@@ -2564,7 +2564,7 @@ git commit -m "docs: add Pro tier and Knowledge Graph architecture documentation
 #### Step 1: Run full analysis
 
 ```bash
-cd /Users/apple/Documents/project/Trovara
+cd /Users/apple/Documents/project/apps/Trovara
 flutter analyze 2>&1 | grep -E "error|warning" | head -20
 ```
 
@@ -2573,7 +2573,7 @@ Expected: No new errors related to Pro tier code.
 #### Step 2: Run all tests
 
 ```bash
-cd /Users/apple/Documents/project/Trovara
+cd /Users/apple/Documents/project/apps/Trovara
 flutter test patrol_test
 ```
 

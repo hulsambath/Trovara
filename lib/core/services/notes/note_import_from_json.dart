@@ -87,13 +87,22 @@ class NoteImportFromJsonRunner {
 
     // ── Merge incoming deletedSyncIds tombstones into local registry ──
     final incomingSyncIds = (workingJson['deletedSyncIds'] as List?)?.cast<String>() ?? [];
-    if (incomingSyncIds.isNotEmpty) {
+    // Drive already persisted the owner-specific markers when preparing the snapshot.
+    if (source != 'google-drive-sync' && incomingSyncIds.isNotEmpty) {
       await _tombstones.addAll(incomingSyncIds);
+    }
+
+    final scoped = workingJson['deletedSyncIdsByOwner'];
+    if (source != 'google-drive-sync' && scoped is Map<String, dynamic>) {
+      for (final entry in scoped.entries) {
+        await _tombstones.addAll((entry.value as List).cast<String>(), owner: entry.key);
+      }
     }
 
     final noteStats = await _importNotes(notes, source: source, verbose: verbose);
 
-    final activeNotes = _noteRepository.getActiveNotes();
+    final owner = source == 'google-drive-sync' ? json['owner'] as String? : null;
+    final activeNotes = _noteRepository.getActiveNotes().where((n) => owner == null || n.userId == owner).toList();
     _logger.i(
       'Import upsert complete (source=$source) '
       'folders: +${folderStats.created}/~${folderStats.updated}/err=${folderStats.errors} '
@@ -123,11 +132,7 @@ class NoteImportFromJsonRunner {
     }
   }
 
-  Future<_ImportStats> _importFolders(
-    List<dynamic> folders, {
-    required String source,
-    required bool verbose,
-  }) async {
+  Future<_ImportStats> _importFolders(List<dynamic> folders, {required String source, required bool verbose}) async {
     int created = 0;
     int updated = 0;
     int errors = 0;
@@ -172,6 +177,7 @@ class NoteImportFromJsonRunner {
           }
         }
       } catch (e, st) {
+        if (source == 'google-drive-sync') rethrow;
         errors++;
         _logger.e('Import folder failed (source=$source) index=$i error=$e', error: e, stackTrace: st);
       }
@@ -180,11 +186,7 @@ class NoteImportFromJsonRunner {
     return _ImportStats(created: created, updated: updated, errors: errors);
   }
 
-  Future<_ImportStats> _importNotes(
-    List<dynamic> notes, {
-    required String source,
-    required bool verbose,
-  }) async {
+  Future<_ImportStats> _importNotes(List<dynamic> notes, {required String source, required bool verbose}) async {
     int created = 0;
     int updated = 0;
     int skipped = 0;
@@ -195,17 +197,10 @@ class NoteImportFromJsonRunner {
         final n = notes[i];
         final noteMap = Map<String, dynamic>.from(n as Map);
 
-        // Read raw syncId from JSON before constructing Note. Note.fromJson passes
-        // syncId into the constructor, which auto-generates a UUID when null, so
-        // legacy records would otherwise always get a new ID and duplicate on re-import.
-        final rawSyncId = noteMap['syncId'];
-        final syncIdFromJson = (rawSyncId is String && rawSyncId.trim().isNotEmpty) ? rawSyncId.trim() : null;
-
         final importNote = Note.fromJson(noteMap);
+        final syncId = NoteSyncId.fromNoteJson(noteMap);
 
-        final syncId = syncIdFromJson ?? NoteSyncId.deterministic(importNote.title, importNote.createdAt);
-
-        if (_tombstones.contains(syncId)) {
+        if (_tombstones.contains(syncId, owner: importNote.userId)) {
           skipped++;
           if (verbose) {
             _logger.d('Import note skipped (tombstone, source=$source): syncId=$syncId title=${importNote.title}');
@@ -217,7 +212,11 @@ class NoteImportFromJsonRunner {
 
         if (existing != null) {
           final incomingUpdatedAt = importNote.updatedAt;
-          if (incomingUpdatedAt.isAfter(existing.updatedAt) || source == 'google-drive-sync') {
+          if (source == 'google-drive-sync' && existing.userId != importNote.userId) {
+            throw StateError('Note ownership changed during sync');
+          }
+          if (incomingUpdatedAt.isAfter(existing.updatedAt) ||
+              (source == 'google-drive-sync' && incomingUpdatedAt.isAtSameMomentAs(existing.updatedAt))) {
             _applyImportedFields(existing, importNote);
             await _noteRepository.updateNote(existing, preserveTimestamps: true);
             updated++;
@@ -225,9 +224,7 @@ class NoteImportFromJsonRunner {
               _logger.d('Import note updated (source=$source): syncId=$syncId title=${importNote.title}');
             }
           } else if (verbose) {
-            _logger.d(
-              'Import note skipped (local is newer, source=$source): syncId=$syncId title=${importNote.title}',
-            );
+            _logger.d('Import note skipped (local is newer, source=$source): syncId=$syncId title=${importNote.title}');
           }
           continue;
         }
@@ -255,6 +252,7 @@ class NoteImportFromJsonRunner {
           _logger.d('Import note created (source=$source): syncId=$syncId title=${importNote.title}');
         }
       } catch (e, st) {
+        if (source == 'google-drive-sync') rethrow;
         errors++;
         _logger.e('Import note failed (source=$source) index=$i error=$e', error: e, stackTrace: st);
       }

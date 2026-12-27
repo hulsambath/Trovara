@@ -89,7 +89,12 @@ class NoteService {
   Future<void> initialize() async {
     await _noteRepository.initialize();
     await _folderRepository.initialize();
-    await loadTombstonesFromDisk();
+    try {
+      await loadTombstonesFromDisk();
+    } catch (_) {
+      // Keep offline editing available. Sync and deletion retry the load before writing.
+      _logger.w('Deletion history unavailable during startup');
+    }
     // One-time migration: assign syncIds to legacy notes that have none.
     await _backfillSyncIdsIfNeeded();
   }
@@ -102,6 +107,7 @@ class NoteService {
     'notes': _noteRepository.getAllNotes().map((n) => n.toJson()).toList(),
     'folders': _folderRepository.getAllFolders().map((f) => f.toJson()).toList(),
     'deletedSyncIds': _tombstones.asList(),
+    'deletedSyncIdsByOwner': _tombstones.exportByOwner(),
   };
 
   Future<ImportResult> importFromAdapter(
@@ -114,8 +120,16 @@ class NoteService {
   Future<void> importAllFromJson(Map<String, dynamic> json, {String source = 'unknown', bool verbose = false}) =>
       _jsonImport.run(json, source: source, verbose: verbose);
 
-  Future<Map<String, dynamic>> mergeWithRemoteData(Map<String, dynamic> remoteData) async =>
-      NoteMergeEngine.merge(exportAllToJson(), remoteData, logger: _logger);
+  Future<Map<String, dynamic>> driveSnapshot(String owner, Map<String, dynamic>? remote) async {
+    await _tombstones.load();
+    return NoteMergeEngine.driveSnapshot(
+      owner: owner,
+      local: exportAllToJson(),
+      remote: remote,
+      tombstones: _tombstones,
+      logger: _logger,
+    );
+  }
 
   String getSyncIdFromNoteJson(Map<String, dynamic> noteJson) => NoteSyncId.fromNoteJson(noteJson);
 
