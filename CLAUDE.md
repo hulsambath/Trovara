@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+For focused work use the scope rules in [AGENTS.md](AGENTS.md). Run `python3 scripts/agent.py context <topic>` to locate one feature. Load only the relevant guides below.
+
 ## Non-Negotiable Rules
 
 These rules apply to **every** change. Do not bypass them.

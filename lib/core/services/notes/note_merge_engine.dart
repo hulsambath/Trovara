@@ -1,14 +1,58 @@
-import 'package:flutter/foundation.dart';
 import 'package:logger/logger.dart';
 import 'package:trovara/core/services/notes/note_sync_id.dart';
+import 'package:trovara/core/services/notes/note_tombstone_registry.dart';
 
 /// Internal helper for [NoteService]. Do not import from outside `lib/core/services/notes/`.
 ///
-/// Pure-function Git-like merge of folders + notes between local and remote
+/// Prepare account-specific Drive snapshots and merge local and remote
 /// snapshots. Resolves conflicts by `updatedAt` (most recent wins) and special-
 /// cases trash-state divergence using `deletedAt`.
 class NoteMergeEngine {
   const NoteMergeEngine._();
+
+  /// Restrict the backup before resolving identities or comparing timestamps.
+  static Future<Map<String, dynamic>> driveSnapshot({
+    required String owner,
+    required Map<String, dynamic> local,
+    required Map<String, dynamic>? remote,
+    required NoteTombstoneRegistry tombstones,
+    required Logger logger,
+  }) async {
+    if (owner.isEmpty) throw StateError('Missing Drive account');
+    final rows = (local['notes'] as List).cast<Map<String, dynamic>>();
+    final foreign = rows.where((n) => n['userId'] != owner).map(NoteSyncId.fromNoteJson).toSet();
+    final owned = rows.where((n) => n['userId'] == owner).toList();
+    if (owned.any((n) => foreign.contains(NoteSyncId.fromNoteJson(n)))) {
+      throw StateError('Multiple accounts share a local note identity');
+    }
+    final folderIds = owned.map((n) => n['folderId']).toSet();
+    final folders = (local['folders'] as List).where((f) => folderIds.contains(f['folderId'])).toList();
+    final incoming = <Map<String, dynamic>>[];
+    final deleted = tombstones.forOwner(owner);
+    if (remote != null) {
+      if (remote['owner'] != null && remote['owner'] != owner) throw StateError('Backup belongs to another account');
+      for (final note in (remote['notes'] as List).cast<Map<String, dynamic>>()) {
+        final key = NoteSyncId.fromNoteJson(note);
+        if ((note['userId'] != null && note['userId'] != owner) || foreign.contains(key)) {
+          throw StateError('Backup contains conflicting note ownership');
+        }
+        if (tombstones.contains(key, owner: owner)) deleted.add(key);
+        incoming.add({...note, 'userId': owner});
+      }
+      deleted.addAll((remote['deletedSyncIds'] as List? ?? const []).cast<String>());
+    }
+    final result = merge(
+      {'notes': owned, 'folders': folders},
+      {'notes': incoming, 'folders': remote?['folders'] ?? []},
+      logger: logger,
+    );
+    if (deleted.isNotEmpty) await tombstones.addAll(deleted, owner: owner);
+    final merged = result['notes'] as List<Map<String, dynamic>>;
+    result['notes'] = merged.where((note) => !deleted.contains(note['syncId'])).toList();
+    result['deletedSyncIds'] = deleted.toList();
+    result['owner'] = owner;
+    return result;
+  }
 
   /// Merge two export-shape maps (`{folders: [...], notes: [...]}`) into one.
   ///
@@ -62,12 +106,7 @@ class NoteMergeEngine {
         foldersMerged++;
       }
     }
-    if (kDebugMode) {
-      print(
-        'Folder merge complete - Added: $foldersAdded, '
-        'Merged: $foldersMerged, Total: ${mergedData['folders'].length}',
-      );
-    }
+    logger.d('Folder merge complete. Added: $foldersAdded, merged: $foldersMerged');
 
     // ── Merge notes ──
     final localNotes = (localData['notes'] as List<dynamic>).cast<Map<String, dynamic>>();
@@ -96,13 +135,6 @@ class NoteMergeEngine {
         notesMerged++;
       }
     }
-    if (kDebugMode) {
-      print(
-        'Note merge complete - Added: $notesAdded, '
-        'Merged: $notesMerged, Total: ${mergedData['notes'].length}',
-      );
-    }
-
     logger.i('Sync merge done. Added: $notesAdded, Merged: $notesMerged, Total: ${mergedData['notes'].length}');
 
     return mergedData;
@@ -111,12 +143,10 @@ class NoteMergeEngine {
   static Map<String, Map<String, dynamic>> _keyNotesBySyncId(List<Map<String, dynamic>> notes) {
     final out = <String, Map<String, dynamic>>{};
     for (final note in notes) {
-      final rawSyncId = note['syncId'] as String?;
-      final key = (rawSyncId != null && rawSyncId.isNotEmpty)
-          ? rawSyncId
-          : NoteSyncId.deterministic(note['title'] as String? ?? '', NoteSyncId.parseCreatedAtStable(note));
-      note['syncId'] = key;
-      out[key] = note;
+      final key = NoteSyncId.fromNoteJson(note);
+      final row = {...note, 'syncId': key};
+      final previous = out[key];
+      out[key] = previous == null ? row : _mergeNotePair(previous, row);
     }
     return out;
   }

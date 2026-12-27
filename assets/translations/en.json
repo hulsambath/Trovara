@@ -1,4 +1,9 @@
 {
+  "sync": {
+    "failed": "Automatic sync failed. Check your Google account and try syncing again.",
+    "completed": "Data automatically synced from Google Drive",
+    "backed_up": "Local data backed up to Google Drive"
+  },
   "app_name": "Trovara",
   "msg": {
     "connectivity": {
