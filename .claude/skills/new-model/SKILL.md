@@ -67,7 +67,7 @@ class <Name> {
 ### 2 — Run build_runner to generate query classes
 
 ```bash
-cd /Users/apple/Documents/project/Trovara
+cd /Users/apple/Documents/project/apps/Trovara
 ./scripts/build_runner.sh -d      # -d deletes conflicting outputs first
 ```
 
