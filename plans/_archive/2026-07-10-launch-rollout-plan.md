@@ -31,7 +31,7 @@
 - [ ] **Step 1: Read the current code**
 
 ```bash
-sed -n '20,45p' /Users/apple/Documents/project/Trovara/lib/initializer.dart
+sed -n '20,45p' /Users/apple/Documents/project/apps/Trovara/lib/initializer.dart
 ```
 
 - [ ] **Step 2: Fix the `onError` handler so it returns on every path**
@@ -41,7 +41,7 @@ Locate the Shorebird patch-check `onError` callback flagged by `flutter analyze`
 - [ ] **Step 3: Verify the warning is gone**
 
 ```bash
-cd /Users/apple/Documents/project/Trovara && flutter analyze lib/initializer.dart
+cd /Users/apple/Documents/project/apps/Trovara && flutter analyze lib/initializer.dart
 ```
 
 Expected: no `body_might_complete_normally_catch_error` warning.
@@ -71,7 +71,7 @@ git commit -m "fix(core): ensure Shorebird patch-check onError returns on all pa
 - [ ] **Step 1: Confirm the exact flagged lines**
 
 ```bash
-cd /Users/apple/Documents/project/Trovara && flutter analyze 2>&1 | grep -B2 "invalid_use_of_visible_for_testing_member"
+cd /Users/apple/Documents/project/apps/Trovara && flutter analyze 2>&1 | grep -B2 "invalid_use_of_visible_for_testing_member"
 ```
 
 - [ ] **Step 2: Fix each occurrence**
@@ -81,7 +81,7 @@ cd /Users/apple/Documents/project/Trovara && flutter analyze 2>&1 | grep -B2 "in
 - [ ] **Step 3: Verify clean**
 
 ```bash
-cd /Users/apple/Documents/project/Trovara && flutter analyze
+cd /Users/apple/Documents/project/apps/Trovara && flutter analyze
 ```
 
 Expected: 0 errors, 0 warnings (only `info` left, if any).
@@ -104,7 +104,7 @@ git commit -m "fix(test): silence visible-for-testing lint on SharedPreferences 
 - [ ] **Step 1: Confirm current persistence behavior**
 
 ```bash
-sed -n '1,60p' /Users/apple/Documents/project/Trovara/lib/core/services/pro/pro_access_service.dart
+sed -n '1,60p' /Users/apple/Documents/project/apps/Trovara/lib/core/services/pro/pro_access_service.dart
 ```
 
 Confirm whether `isProUnlocked` state is held only in memory (resets on app restart) or already persisted somewhere.
@@ -140,7 +140,7 @@ git commit -m "fix(pro): persist Pro-tier unlock state across app restarts"
 - [ ] **Step 1: Run patrol_test**
 
 ```bash
-cd /Users/apple/Documents/project/Trovara && flutter test patrol_test --reporter=expanded 2>&1 | tail -60
+cd /Users/apple/Documents/project/apps/Trovara && flutter test patrol_test --reporter=expanded 2>&1 | tail -60
 ```
 
 Expected: all tests pass. If any fail, treat as a P0/P1 per the Day 1 triage rule — fix before continuing to Task 5.
@@ -148,7 +148,7 @@ Expected: all tests pass. If any fail, treat as a P0/P1 per the Day 1 triage rul
 - [ ] **Step 2: Run widget tests**
 
 ```bash
-cd /Users/apple/Documents/project/Trovara && flutter test test/ --reporter=expanded
+cd /Users/apple/Documents/project/apps/Trovara && flutter test test/ --reporter=expanded
 ```
 
 - [ ] **Step 3: Run i18n parity check**
@@ -172,7 +172,7 @@ Print a one-line status: `flutter analyze` clean, `patrol_test` + `test/` green,
 - [ ] **Step 1: Build and install a staging debug build on a real Android device**
 
 ```bash
-cd /Users/apple/Documents/project/Trovara && ./scripts/run_app.sh --quick
+cd /Users/apple/Documents/project/apps/Trovara && ./scripts/run_app.sh --quick
 ```
 
 - [ ] **Step 2: Walk each flow and check it off**
@@ -232,7 +232,7 @@ Trigger an import failure (malformed file) for each adapter, confirm the user ge
 - [ ] **Step 1: Build prod-release artifacts**
 
 ```bash
-cd /Users/apple/Documents/project/Trovara
+cd /Users/apple/Documents/project/apps/Trovara
 ./scripts/build_apk.sh --trovara
 ./scripts/build_ipa.sh
 ```
