@@ -20,7 +20,7 @@ class _InMemorySecureStore implements SecureKeyValueStore {
 }
 
 class _FakeGoogleSignInAccount extends Fake implements GoogleSignInAccount {
-  _FakeGoogleSignInAccount({required this.id, required this.email});
+  _FakeGoogleSignInAccount({required this.id, required this.email, this.tokenProvider});
 
   @override
   final String id;
@@ -34,7 +34,8 @@ class _FakeGoogleSignInAccount extends Fake implements GoogleSignInAccount {
   @override
   String? get photoUrl => null;
 
-  String token = 'token-1';
+  final String Function()? tokenProvider;
+  String get token => tokenProvider?.call() ?? 'token-1';
 
   @override
   Future<Map<String, String>> get authHeaders async => {'Authorization': 'Bearer $token'};
@@ -78,12 +79,17 @@ class _RecordingHttpClient extends http.BaseClient {
   }
 }
 
+// Patrol runs these host tests outside the analyzer's conventional test/ directory.
+// ignore: invalid_use_of_visible_for_testing_member
+http.Client _clientFor(GoogleDriveService service) => service.authClientForTest!;
+
 void main() {
   group('GoogleDriveService auth header refresh', () {
     patrolTest('fetches fresh authHeaders on each request instead of caching stale headers', ($) async {
       // ignore: invalid_use_of_visible_for_testing_member - intended test-only mock setup
       SharedPreferences.setMockInitialValues({});
-      final account = _FakeGoogleSignInAccount(id: 'u1', email: 'u1@example.com');
+      var token = 'token-1';
+      final account = _FakeGoogleSignInAccount(id: 'u1', email: 'u1@example.com', tokenProvider: () => token);
       final fakeSignIn = _FakeGoogleSignIn(account);
       final recordingClient = _RecordingHttpClient();
       final driveService = GoogleDriveService(
@@ -95,16 +101,37 @@ void main() {
       await driveService.signIn();
       await driveService.ensureAuthenticatedDriveApi();
 
-      final client = driveService.authClientForTest!;
+      final client = _clientFor(driveService);
       await client.get(Uri.parse('https://www.googleapis.com/drive/v3/files'));
 
-      account.token = 'token-2-refreshed';
+      token = 'token-2-refreshed';
       await driveService.ensureAuthenticatedDriveApi();
       await client.get(Uri.parse('https://www.googleapis.com/drive/v3/files'));
 
       expect(recordingClient.recordedHeaders, hasLength(2));
       expect(recordingClient.recordedHeaders[0]['Authorization'], 'Bearer token-1');
       expect(recordingClient.recordedHeaders[1]['Authorization'], 'Bearer token-2-refreshed');
+    });
+
+    patrolTest('a pending Drive client cannot send with a different account', ($) async {
+      // ignore: invalid_use_of_visible_for_testing_member - Patrol runs host tests outside test/.
+      SharedPreferences.setMockInitialValues({});
+      final signIn = _FakeGoogleSignIn(_FakeGoogleSignInAccount(id: 'a', email: 'a@example.com'));
+      final httpClient = _RecordingHttpClient();
+      final service = GoogleDriveService(
+        googleSignIn: signIn,
+        httpClient: httpClient,
+        secureStore: _InMemorySecureStore(),
+      );
+      await service.signIn();
+      final original = _clientFor(service);
+      signIn._current = _FakeGoogleSignInAccount(id: 'b', email: 'b@example.com');
+      final uri = Uri.parse('https://www.googleapis.com/drive/v3/files');
+      await expectLater(original.get(uri), throwsStateError);
+      expect(httpClient.recordedHeaders, isEmpty);
+      await service.ensureAuthenticatedDriveApi();
+      await _clientFor(service).get(uri);
+      expect(httpClient.recordedHeaders, hasLength(1));
     });
   });
 }

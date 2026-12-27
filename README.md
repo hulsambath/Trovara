@@ -1,6 +1,18 @@
 # Trovara
 
-A Flutter note-taking application with advanced features like tagging, insights, and Google Drive synchronization.
+Trovara is a local-first Flutter notebook for writing, importing and organizing rich notes, searching them and asking questions with citations. Google Drive sync is optional.
+
+See [project direction](docs/project-direction.md) for suggested next steps and [AGENTS.md](AGENTS.md) for development rules and scoped skills.
+
+### Focused agent commands
+
+Run these read-only commands from the project root with Python 3.8 or newer.
+
+```bash
+python3 scripts/agent.py context notes  # choose ui, notes, import, sync, ai, pro or core
+python3 scripts/agent.py i18n           # compare English and Khmer keys and placeholders
+python3 scripts/agent.py check          # verify routing paths, guide links and skill files
+```
 
 ## Overview
 
@@ -15,7 +27,7 @@ Trovara is a comprehensive note-taking application built with Flutter that provi
 
 ## Getting Started
 
-1. **Prerequisites**: Flutter SDK ≥3.8.1
+1. **Prerequisites**: Use the Flutter SDK pinned in [`.tool-versions`](.tool-versions).
 2. **Install dependencies**: `flutter pub get`
 3. **Generate code**: `./scripts/build_runner.sh`
 4. **Run the app**: `./scripts/run_app.sh` (reuses last run config, or defaults to staging + debug)

@@ -112,23 +112,14 @@ class SettingViewModel extends BaseViewModel {
     try {
       final currentUser = _driveService.currentUser;
       if (currentUser != null) {
-        await _syncService.claimAnonymousNotesForUser(currentUser.id);
         await _chatService.claimAnonymousThreadsForUser(currentUser.id);
       }
-      final driveData = await _driveService.downloadJsonFromAppData('trovara_backup.json');
-      Map<String, dynamic> mergedData;
-      if (driveData != null) {
-        mergedData = await _noteService.mergeWithRemoteData(driveData);
-        await _noteService.importAllFromJson(mergedData, source: 'google-drive-auto-sync', verbose: false);
-        await _driveService.uploadJsonToAppData(fileName: 'trovara_backup.json', json: mergedData);
-        NmToast.success(context, 'Data automatically synced from Google Drive');
-      } else {
-        final localData = _noteService.exportAllToJson();
-        await _driveService.uploadJsonToAppData(fileName: 'trovara_backup.json', json: localData);
-        NmToast.success(context, 'Local data backed up to Google Drive');
-      }
-    } catch (e) {
-      if (kDebugMode) print('Auto-sync after sign-in failed: $e');
+      final hadBackup = await _syncService.syncNotes();
+      if (!context.mounted) return;
+      NmToast.success(context, tr(hadBackup ? 'sync.completed' : 'sync.backed_up'));
+    } catch (_) {
+      _logger.w('Automatic note sync failed after sign-in');
+      if (context.mounted) NmToast.error(context, tr('sync.failed'));
     }
   }
 

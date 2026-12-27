@@ -116,7 +116,9 @@ class NoteDriveTrashSync {
   Future<void> reconcileTrashStateWithDrive(Map<String, dynamic> driveNoteJson) async {
     final syncId = NoteSyncId.fromNoteJson(driveNoteJson);
     final note = _noteRepository.getNoteBySync(syncId);
-    if (note == null) return;
+    if (note == null || note.userId != driveNoteJson['userId']) return;
+    final updatedAt = DateTime.tryParse(driveNoteJson['updatedAt'] as String? ?? '');
+    if (updatedAt != null && note.updatedAt.isAfter(updatedAt)) return;
 
     final isTrashedOnDrive = driveNoteJson['isDeleted'] as bool? ?? false;
     final isLocallyTrashed = note.isDeleted;
@@ -164,9 +166,9 @@ class NoteDriveTrashSync {
       }
     }
 
-    if (driveNoteJson['driveFileId'] != null) {
+    if (driveNoteJson['driveFileId'] != null && note.driveFileId != driveNoteJson['driveFileId']) {
       note.driveFileId = driveNoteJson['driveFileId'] as String;
-      await _noteRepository.updateNote(note);
+      await _noteRepository.updateNote(note, preserveTimestamps: true);
     }
   }
 }
